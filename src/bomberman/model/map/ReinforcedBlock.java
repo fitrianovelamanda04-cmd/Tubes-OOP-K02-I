@@ -3,7 +3,7 @@ package bomberman.model.map;
 import bomberman.model.BombType;
 import bomberman.model.Position;
 
-/** F04.2.3: hanya hancur oleh Pumped Bomb. */
+//F04
 public class ReinforcedBlock extends Block {
     public ReinforcedBlock(Position position) {
         super(position);

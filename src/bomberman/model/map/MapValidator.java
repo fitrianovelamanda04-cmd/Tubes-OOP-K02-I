@@ -1,13 +1,14 @@
 package bomberman.model.map;
 
+import bomberman.model.BombType;
 import bomberman.model.Position;
-
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
-/** Validasi map sesuai F00.3. */
 public class MapValidator {
     public static final int EXPECTED_ROWS = 10;
     public static final int EXPECTED_COLS = 14;
@@ -15,54 +16,104 @@ public class MapValidator {
 
     private static final int[][] DIRS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 
+    
     public void validate(GameMap map) throws InvalidMapException {
-        checkSize(map);
-        checkSpawnCounts(map);
-        checkPath(map);
+        List<String> errors = new ArrayList<>();
+        checkSize(map, errors);
+        boolean countsOk = checkSpawnCounts(map, errors);
+        checkRequiredBlocks(map, errors);
+        boolean tilesOk = checkSpawnTiles(map, errors);
+        if (countsOk && tilesOk) {
+            checkConnectivity(map, errors);
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidMapException(errors);
+        }
     }
 
-    private void checkSize(GameMap map) throws InvalidMapException {
+    private void checkSize(GameMap map, List<String> errors) {
         if (map.rows() != EXPECTED_ROWS || map.cols() != EXPECTED_COLS) {
-            throw new InvalidMapException("Ukuran map harus " + EXPECTED_COLS + " x " + EXPECTED_ROWS
+            errors.add("Ukuran map harus " + EXPECTED_COLS + " x " + EXPECTED_ROWS
                 + " tile, ditemukan " + map.cols() + " x " + map.rows());
         }
     }
 
-    private void checkSpawnCounts(GameMap map) throws InvalidMapException {
-        expectCount("titik spawn Player", map.playerSpawns().size(), 1);
-        expectCount("titik spawn Normal Enemy", map.enemySpawns().size(), EXPECTED_ENEMY_SPAWNS);
-        expectCount("titik spawn Boss", map.bossSpawns().size(), 1);
-        expectCount("pintu keluar", map.exits().size(), 1);
-        // Spawn selalu berada di FloorTile dan tiap sel hanya berisi satu simbol,
-        // sehingga spawn tidak bisa menempati block maupun saling bertumpuk.
+    private boolean checkSpawnCounts(GameMap map, List<String> errors) {
+        boolean ok = expectCount("titik spawn Player (P)", map.playerSpawns().size(), 1, errors);
+        ok &= expectCount("titik spawn Normal Enemy (E)", map.enemySpawns().size(), EXPECTED_ENEMY_SPAWNS, errors);
+        ok &= expectCount("titik spawn Boss (B)", map.bossSpawns().size(), 1, errors);
+        ok &= expectCount("pintu keluar (X)", map.exits().size(), 1, errors);
+        return ok;
     }
 
-    private void expectCount(String label, int actual, int expected) throws InvalidMapException {
+    private boolean expectCount(String label, int actual, int expected, List<String> errors) {
         if (actual != expected) {
-            throw new InvalidMapException("Map harus memiliki tepat " + expected + " " + label
-                + ", ditemukan " + actual);
+            errors.add("Map harus punya " + expected + " " + label + ", ditemukan " + actual);
+            return false;
+        }
+        return true;
+    }
+
+    private void checkRequiredBlocks(GameMap map, List<String> errors) {
+        boolean hasIndestructible = false;
+        boolean hasDestructible = false;
+        for (int r = 0; r < map.rows(); r++) {
+            for (int c = 0; c < map.cols(); c++) {
+                Tile tile = map.getTile(new Position(r, c));
+                hasIndestructible |= tile instanceof IndestructibleBlock;
+                hasDestructible |= tile instanceof DestructibleBlock;
+            }
+        }
+        if (!hasIndestructible) {
+            errors.add("Map harus punya minimal satu Indestructible Block (#)");
+        }
+        if (!hasDestructible) {
+            errors.add("Map harus punya minimal satu Destructible Block (D)");
         }
     }
 
-    /**
-     * Pemeriksaan jalur (BFS dari Player). Block yang dapat dihancurkan dianggap bisa dilewati;
-     * hanya IndestructibleBlock yang benar-benar menutup jalan.
-     * TODO: pertimbangkan mekanisme lingkungan (Gate/Switch) setelah tipe map dipastikan.
-     */
-    private void checkPath(GameMap map) throws InvalidMapException {
-        Position start = map.playerSpawns().get(0);
-        Set<Position> reachable = bfs(map, start);
-        Position boss = map.bossSpawns().get(0);
-        Position exit = map.exits().get(0);
-        if (!reachable.contains(boss)) {
-            throw new InvalidMapException("Area Boss tidak dapat dicapai dari titik spawn Player");
+    private boolean checkSpawnTiles(GameMap map, List<String> errors) {
+        Set<Position> seen = new HashSet<>();
+        boolean ok = checkPositions("Player", map.playerSpawns(), map, seen, errors);
+        ok &= checkPositions("Normal Enemy", map.enemySpawns(), map, seen, errors);
+        ok &= checkPositions("Boss", map.bossSpawns(), map, seen, errors);
+        ok &= checkPositions("Pintu keluar", map.exits(), map, seen, errors);
+        return ok;
+    }
+
+    private boolean checkPositions(String label, List<Position> positions, GameMap map,
+                                   Set<Position> seen, List<String> errors) {
+        boolean ok = true;
+        for (Position p : positions) {
+            if (!map.isWalkable(p)) {
+                errors.add(label + " ada di tile yang tidak bisa dilewati " + at(p));
+                ok = false;
+            }
+            if (!seen.add(p)) {
+                errors.add(label + " menempati posisi yang sama dengan titik lain " + at(p));
+                ok = false;
+            }
         }
-        if (!reachable.contains(exit)) {
-            throw new InvalidMapException("Pintu keluar tidak dapat dicapai dari titik spawn Player");
+        return ok;
+    }
+
+    private void checkConnectivity(GameMap map, List<String> errors) {
+        Set<Position> reachable = reachableFrom(map, map.playerSpawns().get(0));
+
+        if (!reachable.contains(map.bossSpawns().get(0))) {
+            errors.add("Boss tidak bisa dicapai dari spawn Player " + at(map.bossSpawns().get(0)));
+        }
+        if (!reachable.contains(map.exits().get(0))) {
+            errors.add("Pintu keluar tidak bisa dicapai dari spawn Player " + at(map.exits().get(0)));
+        }
+        for (Position enemy : map.enemySpawns()) {
+            if (!reachable.contains(enemy)) {
+                errors.add("Normal Enemy tidak bisa dijangkau Player " + at(enemy));
+            }
         }
     }
 
-    private Set<Position> bfs(GameMap map, Position start) {
+    private Set<Position> reachableFrom(GameMap map, Position start) {
         Set<Position> visited = new HashSet<>();
         Deque<Position> queue = new ArrayDeque<>();
         visited.add(start);
@@ -71,7 +122,7 @@ public class MapValidator {
             Position cur = queue.poll();
             for (int[] d : DIRS) {
                 Position next = cur.plus(d[0], d[1]);
-                if (map.inBounds(next) && !visited.contains(next) && isPassableForPath(map.getTile(next))) {
+                if (map.inBounds(next) && !visited.contains(next) && canPassForPath(map.getTile(next))) {
                     visited.add(next);
                     queue.add(next);
                 }
@@ -80,7 +131,22 @@ public class MapValidator {
         return visited;
     }
 
-    private boolean isPassableForPath(Tile tile) {
-        return !(tile instanceof IndestructibleBlock);
+    private boolean canPassForPath(Tile tile) {
+        if (tile instanceof Block block) {
+            if (!block.isActive()) {
+                return true;
+            }
+            for (BombType type : BombType.values()) {
+                if (block.isDestructibleBy(type)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return tile.isWalkable();
+    }
+
+    private static String at(Position p) {
+        return "(baris " + (p.row() + 1) + ", kolom " + (p.col() + 1) + ")";
     }
 }

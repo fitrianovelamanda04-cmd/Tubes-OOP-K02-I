@@ -3,12 +3,10 @@ package bomberman.model.map;
 import bomberman.model.BombType;
 import bomberman.model.Position;
 import bomberman.model.PowerUpType;
-
 import java.util.Optional;
 
-/** F04.2.2: hancur oleh semua jenis bomb, dapat menyimpan Power-Up. */
 public class DestructibleBlock extends Block {
-    private PowerUpType hiddenPowerUp; // null bila tidak ada
+    private PowerUpType hiddenPowerUp; // null kalau kosong
 
     public DestructibleBlock(Position position) {
         super(position);

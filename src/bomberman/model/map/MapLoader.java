@@ -1,18 +1,12 @@
 package bomberman.model.map;
 
 import bomberman.model.Position;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Memuat map dari file teks: satu karakter per tile, simbol sesuai legenda F07.2.
- * Baris kosong diabaikan. Loader hanya memeriksa format; aturan permainan
- * (ukuran 14x10, jumlah spawn, jalur) diperiksa oleh MapValidator.
- */
 public class MapLoader {
     private final TileFactory factory;
 

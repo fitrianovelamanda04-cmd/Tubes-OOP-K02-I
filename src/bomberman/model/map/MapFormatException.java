@@ -1,7 +1,8 @@
 package bomberman.model.map;
 
-/** File map tidak bisa dibaca / simbol tidak dikenal / baris tidak rata. */
 public class MapFormatException extends MapException {
+    private static final long serialVersionUID = 1L;
+
     public MapFormatException(String message) {
         super(message);
     }

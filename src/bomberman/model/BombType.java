@@ -1,6 +1,6 @@
 package bomberman.model;
 
-/** Placeholder: dimiliki peran B (F02). Disediakan agar Block bisa dikompilasi. */
+/** peran B (F02).  */
 public enum BombType {
     NORMAL, PUMPED, REMOTE
 }
