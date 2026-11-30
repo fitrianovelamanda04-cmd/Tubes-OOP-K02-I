@@ -1,17 +1,11 @@
 package bomberman.model.map;
 
 import bomberman.model.Position;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * Factory tile berdasarkan simbol legenda F07.2.
- * Tile lingkungan (W, S, G, H, I, L, ...) didaftarkan lewat register() sesuai tipe map,
- * sehingga loader tidak perlu diubah (Open/Closed Principle).
- */
-public class TileFactory {
+public final class TileFactory {
     private final Map<Character, Function<Position, Tile>> creators = new HashMap<>();
 
     public TileFactory() {
@@ -19,7 +13,7 @@ public class TileFactory {
         register('D', DestructibleBlock::new);
         register('R', ReinforcedBlock::new);
         register('.', FloorTile::new);
-        // Simbol spawn: tile dasarnya lantai biasa.
+        // simbol spawn: tile dasarnya lantai biasa
         register('P', FloorTile::new);
         register('E', FloorTile::new);
         register('B', FloorTile::new);

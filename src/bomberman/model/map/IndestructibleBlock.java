@@ -3,7 +3,7 @@ package bomberman.model.map;
 import bomberman.model.BombType;
 import bomberman.model.Position;
 
-/** F04.2.1: tidak dapat dihancurkan. */
+//(F04.2.1)
 public class IndestructibleBlock extends Block {
     public IndestructibleBlock(Position position) {
         super(position);

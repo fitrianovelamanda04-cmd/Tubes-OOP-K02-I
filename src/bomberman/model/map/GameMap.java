@@ -1,12 +1,11 @@
 package bomberman.model.map;
 
 import bomberman.model.Position;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Map permainan (F07): grid tile + titik spawn dan exit. */
+// Game Map(F07)
 public class GameMap {
     private final String name;
     private final Grid<Tile> tiles;
@@ -36,7 +35,6 @@ public class GameMap {
         return !inBounds(p) || getTile(p).blocksExplosion();
     }
 
-    /** Ganti tile (mis. block yang hancur) dengan lantai kosong. */
     public void removeBlock(Position p) {
         if (getTile(p) instanceof Block) {
             setTile(p, new FloorTile(p));

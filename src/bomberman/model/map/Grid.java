@@ -1,12 +1,11 @@
 package bomberman.model.map;
 
 import bomberman.model.Position;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/** Grid generik berukuran tetap (Generics + Collections). */
+// Grid generik dengan ukuran tetap
 public class Grid<T> {
     private final int rows;
     private final int cols;
