@@ -1,6 +1,7 @@
 package bomberman.model.player;
 
 import bomberman.model.Position;
+import bomberman.model.Direction;
 import java.util.Objects;
 
 /*
@@ -79,7 +80,7 @@ public class Player {
          * ke atas, bawah, kiri, atau kanan.
          */
         for (Direction candidate : Direction.values()) {
-            if (candidate.nextPosition(position).equals(destination)) {
+            if (candidate.step(position).equals(destination)) {
                 position = destination;
                 direction = candidate;
                 return;
