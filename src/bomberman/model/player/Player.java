@@ -41,7 +41,9 @@ public class Player {
      */
     private boolean awaitingRespawn = false;
 
-    /*
+    /* 
+     * KONSTRUKTOR
+     *
      * Membuat pemain dengan posisi dan arah awal dari pemanggil.
      * Posisi awal harus sudah dipastikan valid oleh Core.
      */
