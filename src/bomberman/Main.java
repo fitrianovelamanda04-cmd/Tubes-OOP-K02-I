@@ -1,3 +1,4 @@
+package bomberman;
 
 import java.util.logging.Logger;
 

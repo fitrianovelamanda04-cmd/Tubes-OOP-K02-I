@@ -1,3 +1,5 @@
+package bomberman;
+
 import java.util.Scanner;
 import java.util.logging.Logger;
 
@@ -52,10 +54,12 @@ public class MainMenu {
         logger.info("Displaying how to play guide.");
         
         System.out.println("\n--- HOW TO PLAY ---");
-        System.out.println("- Use W / A / D / S keys to move your character.");
-        System.out.println("- Press SPACE to place a bomb.");
-        System.out.println("- Destroy destructible blocks to find Power-Ups.");
-        System.out.println("- Defeat all enemies and avoid bomb explosions and lava!");
+        System.out.println("- Use W / A / S / D + ENTER to move your character.");
+        System.out.println("- Press B or SPACE + ENTER to place a bomb.");
+        System.out.println("- Press 1 (Normal), 2 (Pumped), 3 (Remote) to switch bomb type.");
+        System.out.println("- Press R + ENTER to detonate Remote Bombs.");
+        System.out.println("- Press P + ENTER to pause the game.");
+        System.out.println("- Defeat all enemies, reach the exit (X), and avoid explosions & lava!");
         System.out.println("-------------------");
         System.out.print("Press ENTER to return to the main menu...");
         scanner.nextLine();

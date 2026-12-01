@@ -1,10 +1,12 @@
-package core;
+package bomberman;
 
 import java.util.logging.Logger;
 
 public class EnemyLoop implements Runnable {
-    private Logger logger;
-    private GameSystem gameSystem;
+    private static final long TICK_MILLIS = 100L;
+
+    private final Logger logger;
+    private final GameSystem gameSystem;
 
     public EnemyLoop(GameSystem gameSystem) {
         this.logger = Logger.getLogger(EnemyLoop.class.getName());
@@ -14,15 +16,14 @@ public class EnemyLoop implements Runnable {
     @Override
     public void run() {
         logger.info("EnemyLoop thread started.");
+        double dt = TICK_MILLIS / 1000.0;
 
         while (gameSystem.getGameState() == GameState.PLAYING || gameSystem.getGameState() == GameState.PAUSED) {
             try {
                 if (gameSystem.getGameState() == GameState.PLAYING) {
-                    logger.fine("Updating enemy positions...");
-                    // Logika pergerakan musuh & pengecekan tabrakan dengan player
-                    gameSystem.checkGameOver();
+                    gameSystem.updateEnemies(dt);
                 }
-                Thread.sleep(800); // Musuh bergerak setiap 0.8 detik
+                Thread.sleep(TICK_MILLIS);
             } catch (InterruptedException e) {
                 logger.warning("EnemyLoop interrupted.");
                 Thread.currentThread().interrupt();

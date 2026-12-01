@@ -1,4 +1,4 @@
-package core;
+package bomberman;
 
 public enum GameState {
     MENU,

@@ -1,10 +1,12 @@
-package core;
+package bomberman;
 
 import java.util.logging.Logger;
 
 public class BombAndMapLoop implements Runnable {
-    private Logger logger;
-    private GameSystem gameSystem;
+    private static final long TICK_MILLIS = 100L;
+
+    private final Logger logger;
+    private final GameSystem gameSystem;
 
     public BombAndMapLoop(GameSystem gameSystem) {
         this.logger = Logger.getLogger(BombAndMapLoop.class.getName());
@@ -14,15 +16,14 @@ public class BombAndMapLoop implements Runnable {
     @Override
     public void run() {
         logger.info("BombAndMapLoop thread started.");
+        double dt = TICK_MILLIS / 1000.0;
 
         while (gameSystem.getGameState() == GameState.PLAYING || gameSystem.getGameState() == GameState.PAUSED) {
             try {
                 if (gameSystem.getGameState() == GameState.PLAYING) {
-                    logger.fine("Updating bombs, explosions, and map environment...");
-                    // Logika hitung mundur bom, durasi ledakan, timer, dan environmentManager
-                    gameSystem.checkGameOver();
+                    gameSystem.updateWorld(dt);
                 }
-                Thread.sleep(1000); // Update setiap 1 detik
+                Thread.sleep(TICK_MILLIS);
             } catch (InterruptedException e) {
                 logger.warning("BombAndMapLoop interrupted.");
                 Thread.currentThread().interrupt();
