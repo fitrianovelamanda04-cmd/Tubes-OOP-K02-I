@@ -15,7 +15,7 @@ public final class FrameComposer {
 
     private static final String LEGEND_1 = "# keras  D hancur  R reinforced  H lava  X pintu keluar";
     private static final String LEGEND_2 = "P player  E enemy  B boss  o bom  * ledakan  ! peringatan";
-    private static final String LEGEND_3 = "+ f s r h : power-up";
+    private static final String LEGEND_3 = "+ f s r h : power-up  ~ lava bersiap  ^ lava meletus";
 
     private FrameComposer() { }
 
