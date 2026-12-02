@@ -21,6 +21,7 @@ import bomberman.model.map.MapLoader;
 import bomberman.model.map.MapValidator;
 import bomberman.model.map.Tile;
 import bomberman.model.map.TileFactory;
+import bomberman.model.map.MapPowerUpPlacer;
 import bomberman.model.player.Player;
 import bomberman.model.powerup.PowerUp;
 import bomberman.model.powerup.PowerUpDropper;
@@ -30,7 +31,6 @@ import bomberman.view.GameRenderer;
 import bomberman.view.HudInfo;
 import bomberman.view.RenderSnapshot;
 import bomberman.view.Sprite;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -123,6 +123,8 @@ public class GameSystem {
             RedMountainTiles.registerOn(factory);
             GameMap loadedMap = new MapLoader(factory).load(Path.of(filePath));
             new MapValidator().validate(loadedMap);
+            MapPowerUpPlacer.placeRemoteDetonator(loadedMap, new java.util.Random());
+            logger.info("Map validated successfully.")
             logger.info("Map validated successfully.");
             return loadedMap;
         } catch (MapException e) {
