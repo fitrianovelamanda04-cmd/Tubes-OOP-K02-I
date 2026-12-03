@@ -23,7 +23,6 @@
 - Pertahankan package `bomberman.model.map` dan `bomberman.model.environment` yang ada.
 - Gunakan `bomberman.model.Position`, `BombType`, dan `PowerUpType` yang tersedia. Komentar placeholder bukan izin untuk menduplikasi class/enum.
 - `Position` adalah record dengan `row()`, `col()`, dan `plus(...)`; koordinat mulai 0.
-- Usulan lokasi Player/Direction: `src/bomberman/model/player/`, package `bomberman.model.player`. Pastikan tidak ada class yang sudah dibuat di tempat lain sebelum menambahkan.
 - Entity, Damageable, Updatable, dan GameWorld belum tersedia saat panduan disusun. Periksa kondisi terkini sebelum mengimplementasikannya. Perubahan kontrak publik harus menjelaskan modul pemakai dan dampak integrasinya.
 
 ## Aturan implementasi
