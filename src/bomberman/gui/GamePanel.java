@@ -34,6 +34,7 @@ public final class GamePanel extends JPanel {
     private CartoonPainter painter = new CartoonPainter(theme);
     private ObliquePainter oblique;
     private final HudPainter hudPainter = new HudPainter();
+    private final CaveBackdrop backdrop = new CaveBackdrop();
     private final ToastCenter toasts = new ToastCenter();
     private final MotionSmoother motion = new MotionSmoother();
     // Diagnosa performa: jalankan dengan -Dnangor.fps=true untuk menampilkan fps dan ms/frame di pojok kiri bawah.
@@ -202,9 +203,14 @@ public final class GamePanel extends JPanel {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             CartoonPainter.enableQuality(g);
-            g.setColor(theme.bg());
-            g.fillRect(0, 0, getWidth(), getHeight());
             RenderSnapshot snap = snapshot;
+            double clock = System.nanoTime() / 1e9;
+            if (snap != null) {
+                backdrop.paintBack(g, getWidth(), getHeight(), clock);
+            } else {
+                g.setColor(theme.bg());
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
             if (snap == null) {
                 drawCentered(g, "Memuat...", Font.BOLD, 28, getHeight() / 2, Color.WHITE);
                 return;
@@ -227,6 +233,7 @@ public final class GamePanel extends JPanel {
                 drawMap(g, map, left, top, tile);
                 drawSprites(g, snap.sprites(), left, top, tile);
             }
+            backdrop.paintSparks(g, left, top, mapW, tile * map.rows(), tile, clock);
             hudPainter.paint(g, snap.hud(), left, mapW, HUD_HEIGHT);
             int noticeY = top - lift + 8;
             if (snap.hud().hasBoss()) {
