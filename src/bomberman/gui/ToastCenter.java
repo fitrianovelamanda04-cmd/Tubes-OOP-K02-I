@@ -34,6 +34,8 @@ final class ToastCenter {
     private int lastBossHp = -1;
     private boolean hadBoss;
     private boolean wasVulnerable;
+    private String lastBossState = "";
+    private long lastTimingHint = Long.MIN_VALUE / 2;
     private long readySince;
     private long lastHint = Long.MIN_VALUE / 2;
     private int lastTime = Integer.MAX_VALUE;
@@ -69,6 +71,17 @@ final class ToastCenter {
                 add("Boss rentan! Ledakkan bom di petaknya", Kind.BOSS, now);
             }
             wasVulnerable = hud.bossVulnerable();
+            // Punch/Spin membuka celah setelah serangan selesai: ingatkan memasang bom SAAT peringatan,
+            // karena sumbu bom (3 dtk) membuatnya meledak tepat di jendela rentan.
+            String bs = hud.bossView() == null ? "" : hud.bossView().state();
+            if ("WARNING".equals(bs) && !"WARNING".equals(lastBossState) && now - lastTimingHint > 12000) {
+                String atk = hud.bossView().attack();
+                if ("HeavyPunch".equals(atk) || "SpinAttack".equals(atk)) {
+                    add("Pasang bom SEKARANG, meledak saat Hades rentan", Kind.INFO, now);
+                    lastTimingHint = now;
+                }
+            }
+            lastBossState = bs;
             // Hades tidak bergerak dan baru menyerang bila pemain dalam jangkauan serangannya:
             // beri petunjuk bila ia diam terlalu lama.
             boolean idle = hud.bossView() != null && "READY".equals(hud.bossView().state());
