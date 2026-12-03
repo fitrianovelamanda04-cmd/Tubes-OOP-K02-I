@@ -73,6 +73,7 @@ public class Player implements PowerUpTarget {
     private int blastRange = INITIAL_BLAST_RANGE;
     private int speedLevel = 0;
     private boolean remoteUnlocked = false;
+    private boolean bombKickUnlocked = true;
     private BombType selectedBombType = BombType.NORMAL;
 
     /* 
@@ -373,5 +374,15 @@ public class Player implements PowerUpTarget {
 
     public BombType getSelectedBombType() {
         return selectedBombType;
+    }
+
+    // ===== Mekanisme Bomb Kick (B02) =====
+
+    public boolean canKickBomb() {
+        return isAlive() && !awaitingRespawn && bombKickUnlocked;
+    }
+
+    public void unlockBombKick() {
+        this.bombKickUnlocked = true;
     }
 }

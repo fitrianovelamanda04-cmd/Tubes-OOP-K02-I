@@ -124,7 +124,7 @@ public class GameSystem {
             GameMap loadedMap = new MapLoader(factory).load(Path.of(filePath));
             new MapValidator().validate(loadedMap);
             MapPowerUpPlacer.placeRemoteDetonator(loadedMap, new java.util.Random());
-            logger.info("Map validated successfully.")
+            logger.info("Map validated successfully.");
             logger.info("Map validated successfully.");
             return loadedMap;
         } catch (MapException e) {
@@ -214,7 +214,17 @@ public class GameSystem {
         }
 
         // Cek batas map, walkability tile, dan bom aktif
-        if (!currentMap.isWalkable(target) || isOccupiedByBomb(target)) {
+        if (!currentMap.isWalkable(target)) {
+            return;
+        }
+
+        Bomb targetBomb = getBombAt(target);
+        if (targetBomb != null) {
+            if (player.canKickBomb() && canBombMoveTo(direction.step(target))) {
+                targetBomb.kick(direction);
+                statusMessage = "Bom ditendang ke arah " + direction + "!";
+            }
+            renderFrame();
             return;
         }
 
@@ -288,6 +298,49 @@ public class GameSystem {
         return false;
     }
 
+    private Bomb getBombAt(Position p) {
+        for (Bomb b : bombs) {
+            if (b.occupies(p)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private boolean canBombMoveTo(Position nextPos) {
+         if (currentMap == null || !currentMap.isWalkable(nextPos)) {
+             return false;
+        }
+        if (isOccupiedByBomb(nextPos)) {
+             return false;
+        }
+        if (player != null && player.isAlive() && !player.needsRespawn() && player.getPosition().equals(nextPos)) {
+             return false;
+        }
+        for (Enemy enemy : enemies) {
+             if (enemy.isActive() && enemy.getPosition().equals(nextPos)) {
+                 return false;
+            }
+        }
+        return true;
+    }
+
+    private void updateSlidingBombs(double dt) {
+         for (Bomb bomb : bombs) {
+             if (!bomb.isSliding()) {
+                 continue;
+            }
+            if (bomb.advanceSlideTimer(dt)) {
+                 Position nextPos = bomb.getSlideDirection().step(bomb.getPosition());
+                if (canBombMoveTo(nextPos)) {
+                     bomb.setPosition(nextPos);
+                } else {
+                     bomb.stopSliding();
+                }
+            }
+        }
+    }
+
     // ===== Update Loop: Enemy =====
 
     public synchronized void updateEnemies(double dt) {
@@ -344,6 +397,8 @@ public class GameSystem {
             environmentManager.updateAll(dt);
         }
 
+        // 2.5. Update pergerakan bom yang ditendang (Bomb Kick - B02)
+        updateSlidingBombs(dt);
         // 3. Update fuse semua bom aktif & proses chain reaction
         for (Bomb bomb : bombs) {
             bomb.update(dt);
