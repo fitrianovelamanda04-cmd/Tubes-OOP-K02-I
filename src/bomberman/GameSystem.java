@@ -124,7 +124,6 @@ public class GameSystem {
             GameMap loadedMap = new MapLoader(factory).load(Path.of(filePath));
             new MapValidator().validate(loadedMap);
             MapPowerUpPlacer.placeRemoteDetonator(loadedMap, new java.util.Random());
-            logger.info("Map validated successfully.")
             logger.info("Map validated successfully.");
             return loadedMap;
         } catch (MapException e) {
@@ -630,7 +629,10 @@ public class GameSystem {
         if ("1".equals(choice)) {
             resume();
         } else if ("2".equals(choice)) {
-            restart();
+            initializeGame();
+            if (getGameState() == GameState.PLAYING) {
+                resume();
+            }
         } else if ("3".equals(choice)) {
             returnToMenu();
         } else {

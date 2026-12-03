@@ -54,11 +54,11 @@ public class MainMenu {
         logger.info("Displaying how to play guide.");
         
         System.out.println("\n--- HOW TO PLAY ---");
-        System.out.println("- Use W / A / S / D + ENTER to move your character.");
-        System.out.println("- Press B or SPACE + ENTER to place a bomb.");
+        System.out.println("- Use W / A / S / D to move your character.");
+        System.out.println("- Press B or SPACE to place a bomb.");
         System.out.println("- Press 1 (Normal), 2 (Pumped), 3 (Remote) to switch bomb type.");
-        System.out.println("- Press R + ENTER to detonate Remote Bombs.");
-        System.out.println("- Press P + ENTER to pause the game.");
+        System.out.println("- Press R to detonate Remote Bombs.");
+        System.out.println("- Press P to pause the game.");
         System.out.println("- Defeat all enemies, reach the exit (X), and avoid explosions & lava!");
         System.out.println("-------------------");
         System.out.print("Press ENTER to return to the main menu...");
