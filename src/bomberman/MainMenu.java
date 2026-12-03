@@ -26,7 +26,9 @@ public class MainMenu {
             System.out.println("1. Start Game");
             System.out.println("2. How To Play");
             System.out.println("3. Exit");
-            System.out.print("Select menu (1-3): ");
+                        System.out.println("4. Map Maker");
+            System.out.println("5. Play Custom Map");//B03
+            System.out.print("Select menu (1-5): ");
 
             String input = scanner.nextLine().trim();
             handleMenuInput(input);
@@ -42,11 +44,21 @@ public class MainMenu {
             gameSystem.startGameProcess();
         } else if (input.equals("2")) {
             showHowToPlay();
-        } else if (input.equals("3")) {
+               } else if (input.equals("3")) {
             exitGame();
+        } else if (input.equals("4")) {
+            new MapMakerMenu(scanner).run();
+        } else if (input.equals("5")) {
+            String path = new MapMakerMenu(scanner).pickMap();
+            if (path != null) {
+                gameSystem.setMapPath(path);
+                gameSystem.initializeGame();
+                gameSystem.startGameProcess();
+                gameSystem.setMapPath(null);
+            } //b03
         } else {
             logger.warning("Invalid menu input: " + input);
-            System.out.println("Invalid input! Please enter 1, 2, or 3.");
+            System.out.println("Invalid input! Please enter 1 to 5.");
         }
     }
 
