@@ -26,8 +26,10 @@ import bomberman.model.player.Player;
 import bomberman.model.powerup.PowerUp;
 import bomberman.model.powerup.PowerUpDropper;
 import bomberman.model.powerup.PowerUpField;
+import bomberman.view.AnsiColor;
 import bomberman.view.AnsiTerminalRenderer;
 import bomberman.view.GameRenderer;
+import bomberman.view.BossView;
 import bomberman.view.HudInfo;
 import bomberman.view.RenderSnapshot;
 import bomberman.view.Sprite;
@@ -39,12 +41,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Scanner;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class GameSystem {
     private static final String DEFAULT_MAP_PATH = "config/red-mountain.txt";
     private static final int DEFAULT_TIME_SECONDS = 180;
+    private static final String DEFAULT_STATUS = "W/A/S/D: Gerak | SPACE: Bom | R: Detonate | 1/2/3: Tipe Bom | P: Pause";
+    private static final long STATUS_DURATION_MS = 3000L;
 
     private final Logger logger;
     private final Scanner scanner;
@@ -68,11 +74,34 @@ public class GameSystem {
     private int score;
     private double timeRemaining;
     private String statusMessage;
+    private long statusSeq;
+    // Pesan status hanya tampil sebentar, lalu kembali ke petunjuk tombol.
+    private long statusExpiresAt = 0L;
     private volatile GameState gameState;
 
     private GameRenderer renderer;
 
+    // Pembuat renderer. Terminal: AnsiTerminalRenderer baru tiap kali dibuka. GUI: renderer Swing yang sama.
+    private final Supplier<GameRenderer> rendererFactory;
+    // true = mode terminal (thread input terminal + menu teks). false = mode GUI (input dari jendela).
+    private final boolean terminalMode;
+    private final List<GameStateListener> stateListeners = new CopyOnWriteArrayList<>();
+    // Hanya dipakai mode GUI, supaya restart tidak menjalankan thread loop ganda.
+    private Thread enemyThread;
+    private Thread bombAndMapThread;
+
+    /** Mode terminal (perilaku lama, tidak berubah). */
     public GameSystem() {
+        this(AnsiTerminalRenderer::forSystemOut, true);
+    }
+
+    /**
+     * @param rendererFactory pembuat renderer yang dipakai game
+     * @param terminalMode    true: baca keyboard dari terminal dan pakai menu teks; false: mode GUI
+     */
+    public GameSystem(Supplier<GameRenderer> rendererFactory, boolean terminalMode) {
+        this.rendererFactory = rendererFactory;
+        this.terminalMode = terminalMode;
         this.logger = Logger.getLogger(GameSystem.class.getName());
         this.scanner = new Scanner(System.in);
         this.enemies = new ArrayList<>();
@@ -100,7 +129,8 @@ public class GameSystem {
         this.lastLavaEruptionHit.clear();
         this.nextExplosionId = 1L;
         this.lastMoveTimeMillis = 0L;
-        this.statusMessage = "W/A/S/D: Gerak | SPACE: Bom | R: Detonate | 1/2/3: Tipe Bom | P: Pause";
+        this.statusMessage = DEFAULT_STATUS;
+        this.statusExpiresAt = 0L;
 
         this.currentMap = loadMap(DEFAULT_MAP_PATH);
         if (this.currentMap != null) {
@@ -148,8 +178,18 @@ public class GameSystem {
     }
 
     public void setGameState(GameState gameState) {
-        logger.info("Changing GameState from " + this.gameState + " to " + gameState);
+        GameState old = this.gameState;
+        logger.info("Changing GameState from " + old + " to " + gameState);
         this.gameState = gameState;
+        if (old != gameState) {
+            for (GameStateListener listener : stateListeners) {
+                listener.onStateChanged(old, gameState);
+            }
+        }
+    }
+
+    public void addStateListener(GameStateListener listener) {
+        stateListeners.add(listener);
     }
 
     public void startGameProcess() {
@@ -160,6 +200,11 @@ public class GameSystem {
 
         initRenderer();
         renderFrame();
+
+        if (!terminalMode) {
+            startLoopThreadsForGui();
+            return;
+        }
 
         logger.info("Starting game threads (UserInputHandler, EnemyLoop, BombAndMapLoop)...");
         Thread inputThread = new Thread(new UserInputHandler(this), "UserInputThread");
@@ -182,6 +227,22 @@ public class GameSystem {
 
         if (this.gameState == GameState.WIN || this.gameState == GameState.LOSE) {
             showGameOver();
+        }
+    }
+
+    // Mode GUI: hanya thread enemy dan bomb/map; input datang dari event keyboard jendela.
+    // Method kembali segera (tidak join), jadi aman dipanggil dari thread Swing.
+    private synchronized void startLoopThreadsForGui() {
+        logger.info("Starting game threads for GUI (EnemyLoop, BombAndMapLoop)...");
+        if (enemyThread == null || !enemyThread.isAlive()) {
+            enemyThread = new Thread(new EnemyLoop(this), "EnemyLoopThread");
+            enemyThread.setDaemon(true);
+            enemyThread.start();
+        }
+        if (bombAndMapThread == null || !bombAndMapThread.isAlive()) {
+            bombAndMapThread = new Thread(new BombAndMapLoop(this), "BombAndMapThread");
+            bombAndMapThread.setDaemon(true);
+            bombAndMapThread.start();
         }
     }
 
@@ -224,7 +285,7 @@ public class GameSystem {
         Optional<PowerUpType> collected = powerUpField.collectAt(target, player);
         if (collected.isPresent()) {
             addScore(50);
-            statusMessage = "Power-Up didapat: " + collected.get();
+            setStatus("Power-Up didapat: " + collected.get());
         }
 
         checkHazardsAndVictory();
@@ -238,16 +299,16 @@ public class GameSystem {
         }
         Position pos = player.getPosition();
         if (isOccupiedByBomb(pos)) {
-            statusMessage = "Sudah ada bom di posisi ini!";
+            setStatus("Sudah ada bom di posisi ini!");
             renderFrame();
             return;
         }
         Optional<Bomb> placed = player.placeBomb();
         if (placed.isPresent()) {
             bombs.add(placed.get());
-            statusMessage = "Bom " + placed.get().getType() + " dipasang!";
+            setStatus("Bom " + placed.get().getType() + " dipasang!");
         } else {
-            statusMessage = "Kapasitas bom penuh!";
+            setStatus("Kapasitas bom penuh!");
         }
         renderFrame();
     }
@@ -258,10 +319,10 @@ public class GameSystem {
         }
         int triggered = ChainReaction.detonateRemote(bombs, player);
         if (triggered > 0) {
-            statusMessage = "Remote Bomb diledakkan!";
+            setStatus("Remote Bomb diledakkan!");
             resolveExplosions();
         } else {
-            statusMessage = "Tidak ada Remote Bomb aktif.";
+            setStatus("Tidak ada Remote Bomb aktif.");
         }
         renderFrame();
     }
@@ -271,9 +332,9 @@ public class GameSystem {
             return;
         }
         if (player.selectBombType(type)) {
-            statusMessage = "Tipe bom dipilih: " + type;
+            setStatus("Tipe bom dipilih: " + type);
         } else {
-            statusMessage = "Remote Bomb belum terbuka (butuh Remote Detonator)!";
+            setStatus("Remote Bomb belum terbuka (butuh Remote Detonator)!");
         }
         renderFrame();
     }
@@ -335,7 +396,7 @@ public class GameSystem {
             Position safeSpot = findSafeRespawnPosition();
             player.respawn(safeSpot);
             hitTracker.reset();
-            statusMessage = "Respawn! Kebal sementara.";
+            setStatus("Respawn! Kebal sementara.");
         }
 
         // 2. Update Environment (LavaTile siklus DORMANT -> WARNING -> ERUPTING)
@@ -409,7 +470,7 @@ public class GameSystem {
             Enemy enemy = it.next();
             if (!enemy.isActive()) {
                 addScore(enemy.getScoreValue());
-                statusMessage = "Musuh dikalahkan! +" + enemy.getScoreValue() + " poin";
+                setStatus("Musuh dikalahkan! +" + enemy.getScoreValue() + " poin");
                 it.remove();
             }
         }
@@ -436,7 +497,7 @@ public class GameSystem {
 
     private void damagePlayer() {
         if (player != null && player.takeDamage(1)) {
-            statusMessage = "Terkena serangan! Sisa nyawa: " + player.getLives();
+            setStatus("Terkena serangan! Sisa nyawa: " + player.getLives());
         }
     }
 
@@ -459,7 +520,7 @@ public class GameSystem {
 
     private synchronized void initRenderer() {
         if (renderer == null) {
-            renderer = AnsiTerminalRenderer.forSystemOut();
+            renderer = rendererFactory.get();
             renderer.init();
         }
     }
@@ -491,7 +552,16 @@ public class GameSystem {
         // 2. Bom aktif
         for (Bomb b : bombs) {
             if (b.isActive()) {
-                sprites.add(Sprite.bomb(b.getPosition()));
+                char bombSymbol = 'o';
+                if (!terminalMode) {
+                    // Hanya mode GUI: 'u' = bom Pumped, 'm' = bom Remote (terminal tetap 'o')
+                    bombSymbol = switch (b.getType()) {
+                        case PUMPED -> 'u';
+                        case REMOTE -> 'm';
+                        default -> 'o';
+                    };
+                }
+                sprites.add(new Sprite(b.getPosition(), bombSymbol, AnsiColor.WHITE, Sprite.LAYER_BOMB));
             }
         }
 
@@ -508,7 +578,9 @@ public class GameSystem {
                     }
                 } else if (boss.getState() == BossState.ATTACKING) {
                     for (Position atk : boss.getActiveAttackTiles()) {
-                        sprites.add(Sprite.explosion(atk));
+                        // Mode GUI: 'x' = area serangan boss (digambar berbeda dari ledakan bom '*')
+                        sprites.add(terminalMode ? Sprite.explosion(atk)
+                                : new Sprite(atk, 'x', AnsiColor.BRIGHT_RED, Sprite.LAYER_EXPLOSION));
                     }
                 }
             } else {
@@ -518,7 +590,12 @@ public class GameSystem {
 
         // 4. Player
         if (player.isAlive() && !player.needsRespawn()) {
-            sprites.add(Sprite.player(player.getPosition()));
+            if (!terminalMode && player.isInvulnerable()) {
+                // Hanya mode GUI: 'Q' = player sedang kebal (GUI membuatnya berkedip)
+                sprites.add(new Sprite(player.getPosition(), 'Q', AnsiColor.GREEN, Sprite.LAYER_PLAYER));
+            } else {
+                sprites.add(Sprite.player(player.getPosition()));
+            }
         }
 
         // 5. Explosions
@@ -530,15 +607,62 @@ public class GameSystem {
             }
         }
 
+        int bossHp = 0;
+        int bossMaxHp = 0;
+        double bossVulnLeft = 0.0;
+        BossView bossView = null;
+        for (Enemy e : enemies) {
+            if (e instanceof BossEnemy boss && boss.isActive()) {
+                bossHp = Math.max(0, boss.getHealth());
+                bossMaxHp = boss.getMaxHealth();
+                bossView = buildBossView(boss);
+                if (boss.isVulnerable()) {
+                    // jendela rentan berakhir saat sisa cooldown tinggal (COOLDOWN - VULNERABLE) detik
+                    bossVulnLeft = Math.max(0.05, boss.getStateTimeRemaining()
+                            - (BossEnemy.COOLDOWN_SECONDS - BossEnemy.VULNERABLE_SECONDS));
+                }
+                break;
+            }
+        }
         HudInfo hud = new HudInfo(
                 player.getLives(),
                 score,
                 (int) Math.ceil(timeRemaining),
                 player.getSelectedBombType().name(),
-                statusMessage
+                currentStatus(),
+                statusSeq,
+                bossHp,
+                bossMaxHp,
+                bossVulnLeft,
+                bossView
         );
 
         renderer.render(new RenderSnapshot(currentMap, sprites, hud));
+    }
+
+    private BossView buildBossView(BossEnemy boss) {
+        BossState st = boss.getState();
+        var attack = boss.getCurrentAttack();
+        int phase = boss.getCurrentPhase();
+        var dir = (st == BossState.WARNING || st == BossState.ATTACKING) ? boss.getLockedDirection() : boss.getDirection();
+        double total = switch (st) {
+            case WARNING -> BossEnemy.WARNING_SECONDS;
+            case ATTACKING -> attack != null ? attack.durationSeconds(phase) : 1.0;
+            case COOLDOWN -> BossEnemy.COOLDOWN_SECONDS;
+            default -> 0.0;
+        };
+        return new BossView(st.name(), attack == null ? "" : attack.getClass().getSimpleName(), phase,
+                dir.deltaRow(), dir.deltaCol(), boss.getStateTimeRemaining(), total);
+    }
+
+    private void setStatus(String message) {
+        this.statusMessage = message;
+        this.statusSeq++;
+        this.statusExpiresAt = System.currentTimeMillis() + STATUS_DURATION_MS;
+    }
+
+    private String currentStatus() {
+        return System.currentTimeMillis() < statusExpiresAt ? statusMessage : DEFAULT_STATUS;
     }
 
     private char symbolForPowerUp(PowerUpType type) {
@@ -651,6 +775,36 @@ public class GameSystem {
     private void returnToMenu() {
         logger.info("Returning to main menu.");
         closeRenderer();
+        setGameState(GameState.MENU);
+    }
+
+    // ===== Kontrol non-blocking (dipakai GUI; tidak membaca Scanner / System.out) =====
+
+    /** Mulai game baru dari awal (state MENU/WIN/LOSE/PAUSED). */
+    public synchronized void startNewGame() {
+        initializeGame();
+        if (getGameState() == GameState.PLAYING) {
+            startGameProcess();
+        }
+    }
+
+    public synchronized void pauseGame() {
+        if (this.gameState == GameState.PLAYING) {
+            logger.info("Game paused (GUI).");
+            setGameState(GameState.PAUSED);
+        }
+    }
+
+    public synchronized void resumeGame() {
+        if (this.gameState == GameState.PAUSED) {
+            logger.info("Game resumed (GUI).");
+            setGameState(GameState.PLAYING);
+            renderFrame();
+        }
+    }
+
+    public synchronized void returnToMainMenu() {
+        logger.info("Returning to main menu (GUI).");
         setGameState(GameState.MENU);
     }
 }
