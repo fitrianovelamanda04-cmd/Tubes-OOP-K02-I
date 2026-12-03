@@ -15,9 +15,13 @@ public class MapLoader {
     }
 
     public GameMap load(Path path) throws MapException {
-        List<String> lines = readLines(path);
+        return parse(path.getFileName().toString(), readLines(path));
+    }
+
+    // Bangun map dari daftar baris teks (dipakai load dan Map Maker)
+    public GameMap parse(String name, List<String> lines) throws MapException {
         if (lines.isEmpty()) {
-            throw new MapFormatException("File map kosong: " + path);
+            throw new MapFormatException("Map kosong: " + name);
         }
 
         int cols = lines.get(0).length();
@@ -28,7 +32,7 @@ public class MapLoader {
             }
         }
 
-        GameMap map = new GameMap(path.getFileName().toString(), lines.size(), cols);
+        GameMap map = new GameMap(name, lines.size(), cols);
         for (int r = 0; r < lines.size(); r++) {
             for (int c = 0; c < cols; c++) {
                 char symbol = lines.get(r).charAt(c);

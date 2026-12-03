@@ -18,10 +18,10 @@ import bomberman.model.environment.RedMountainTiles;
 import bomberman.model.map.GameMap;
 import bomberman.model.map.MapException;
 import bomberman.model.map.MapLoader;
+import bomberman.model.map.MapPowerUpPlacer;
 import bomberman.model.map.MapValidator;
 import bomberman.model.map.Tile;
 import bomberman.model.map.TileFactory;
-import bomberman.model.map.MapPowerUpPlacer;
 import bomberman.model.player.Player;
 import bomberman.model.powerup.PowerUp;
 import bomberman.model.powerup.PowerUpDropper;
@@ -71,6 +71,7 @@ public class GameSystem {
     private volatile GameState gameState;
 
     private GameRenderer renderer;
+    private String mapPath; 
 
     public GameSystem() {
         this.logger = Logger.getLogger(GameSystem.class.getName());
@@ -102,7 +103,7 @@ public class GameSystem {
         this.lastMoveTimeMillis = 0L;
         this.statusMessage = "W/A/S/D: Gerak | SPACE: Bom | R: Detonate | 1/2/3: Tipe Bom | P: Pause";
 
-        this.currentMap = loadMap(DEFAULT_MAP_PATH);
+        this.currentMap = loadMap(mapPath != null ? mapPath : DEFAULT_MAP_PATH); //B03
         if (this.currentMap != null) {
             this.environmentManager = EnvironmentManager.fromMap(this.currentMap);
             this.playerSpawn = this.currentMap.playerSpawns().get(0);
@@ -136,6 +137,10 @@ public class GameSystem {
         }
         return null;
     }
+
+    public void setMapPath(String mapPath) {
+        this.mapPath = mapPath;
+    } //B03
 
     public void restart() {
         logger.info("Restarting game...");
@@ -685,7 +690,10 @@ public class GameSystem {
         if ("1".equals(choice)) {
             resume();
         } else if ("2".equals(choice)) {
-            restart();
+            initializeGame();
+            if (getGameState() == GameState.PLAYING) {
+                resume();
+            }
         } else if ("3".equals(choice)) {
             returnToMenu();
         } else {

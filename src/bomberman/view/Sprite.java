@@ -7,7 +7,7 @@ public record Sprite(Position position, char symbol, AnsiColor color, int layer)
     public static final int LAYER_ITEM = 10;
     public static final int LAYER_BOMB = 20;
     public static final int LAYER_ENEMY = 30;
-    public static final int LAYER_PLAYER = 40;
+    public static final int LAYER_PLAYER = 80;
     public static final int LAYER_EXPLOSION = 60;
     public static final int LAYER_WARNING = 70;
 

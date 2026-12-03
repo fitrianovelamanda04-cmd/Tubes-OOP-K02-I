@@ -26,7 +26,9 @@ public class MainMenu {
             System.out.println("1. Start Game");
             System.out.println("2. How To Play");
             System.out.println("3. Exit");
-            System.out.print("Select menu (1-3): ");
+                        System.out.println("4. Map Maker");
+            System.out.println("5. Play Custom Map");//B03
+            System.out.print("Select menu (1-5): ");
 
             String input = scanner.nextLine().trim();
             handleMenuInput(input);
@@ -42,11 +44,21 @@ public class MainMenu {
             gameSystem.startGameProcess();
         } else if (input.equals("2")) {
             showHowToPlay();
-        } else if (input.equals("3")) {
+               } else if (input.equals("3")) {
             exitGame();
+        } else if (input.equals("4")) {
+            new MapMakerMenu(scanner).run();
+        } else if (input.equals("5")) {
+            String path = new MapMakerMenu(scanner).pickMap();
+            if (path != null) {
+                gameSystem.setMapPath(path);
+                gameSystem.initializeGame();
+                gameSystem.startGameProcess();
+                gameSystem.setMapPath(null);
+            } //b03
         } else {
             logger.warning("Invalid menu input: " + input);
-            System.out.println("Invalid input! Please enter 1, 2, or 3.");
+            System.out.println("Invalid input! Please enter 1 to 5.");
         }
     }
 
@@ -54,11 +66,11 @@ public class MainMenu {
         logger.info("Displaying how to play guide.");
         
         System.out.println("\n--- HOW TO PLAY ---");
-        System.out.println("- Use W / A / S / D + ENTER to move your character.");
-        System.out.println("- Press B or SPACE + ENTER to place a bomb.");
+        System.out.println("- Use W / A / S / D to move your character.");
+        System.out.println("- Press B or SPACE to place a bomb.");
         System.out.println("- Press 1 (Normal), 2 (Pumped), 3 (Remote) to switch bomb type.");
-        System.out.println("- Press R + ENTER to detonate Remote Bombs.");
-        System.out.println("- Press P + ENTER to pause the game.");
+        System.out.println("- Press R to detonate Remote Bombs.");
+        System.out.println("- Press P to pause the game.");
         System.out.println("- Defeat all enemies, reach the exit (X), and avoid explosions & lava!");
         System.out.println("-------------------");
         System.out.print("Press ENTER to return to the main menu...");

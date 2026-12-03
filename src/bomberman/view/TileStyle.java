@@ -16,8 +16,8 @@ final class TileStyle {
         if (tile instanceof LavaTile lava) {
             return switch (lava.state()) {
                 case DORMANT  -> new ScreenBuffer.Cell('H', AnsiColor.RED);
-                case WARNING  -> new ScreenBuffer.Cell('H', AnsiColor.YELLOW);
-                case ERUPTING -> new ScreenBuffer.Cell('H', AnsiColor.BRIGHT_RED);
+                case WARNING  -> new ScreenBuffer.Cell('~', AnsiColor.YELLOW);
+                case ERUPTING -> new ScreenBuffer.Cell('^', AnsiColor.BRIGHT_RED);
             };
         }
         if (tile instanceof Block block) {
