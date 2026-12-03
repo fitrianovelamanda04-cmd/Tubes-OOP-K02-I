@@ -20,7 +20,7 @@ TEST_CLASSES := $(subst /,.,$(patsubst $(TEST_DIR)/%.java,%,$(TEST_SOURCES)))
 BUILD_STAMP := $(CLASSES)/.built
 TEST_STAMP  := $(TEST_OUT)/.built
  
-.PHONY: all build run test clean help
+.PHONY: all build run run-gui test clean help
  
 all: build
  
@@ -43,6 +43,8 @@ $(BUILD_STAMP): $(SOURCES)
 # Game membaca config/red-mountain.txt dengan path relatif, jadi dijalankan dari root repo.
 run: build
 	$(JAVA) -cp $(CLASSES) $(MAIN)
+run-gui: build
+	$(JAVA) -cp $(CLASSES) bomberman.gui.GuiMain
  
 $(TEST_STAMP): $(BUILD_STAMP) $(TEST_SOURCES)
 	@rm -rf $(TEST_OUT)
