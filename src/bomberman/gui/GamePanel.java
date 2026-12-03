@@ -51,6 +51,7 @@ public final class GamePanel extends JPanel {
     private bomberman.model.map.GameMap lastMap;
     private volatile RenderSnapshot snapshot;
     private volatile boolean dimmed;
+    private final SfxDirector sfx = new SfxDirector();
     private final UiKit.StonePanel overlayBox = new UiKit.StonePanel();
 
     public GamePanel() {
@@ -108,6 +109,7 @@ public final class GamePanel extends JPanel {
 
     void setSnapshot(RenderSnapshot snapshot) {
         trackPlayer(snapshot);
+        sfx.observe(snapshot);
         motion.update(snapshot.sprites());
         this.snapshot = snapshot;
     }
@@ -129,16 +131,19 @@ public final class GamePanel extends JPanel {
                 lastPlayerPos = null;
                 lastDeathMillis = Long.MIN_VALUE / 2;
                 toasts.reset(snap.hud());
+                sfx.reset();
             }
             toasts.observe(snap.hud(), t);
             if (lastPlayerPos != null && now == null) {
                 effects.add(new Effect(Effect.Kind.DEATH, lastPlayerPos, t));
+                Sfx.play(Sfx.Id.DEATH);
                 lastDeathMillis = t;
             } else if (lastPlayerPos == null && now != null) {
                 effects.add(new Effect(Effect.Kind.SPAWN, now, t + spawnDelay(t)));
             } else if (lastPlayerPos != null
                     && Math.abs(lastPlayerPos.row() - now.row()) + Math.abs(lastPlayerPos.col() - now.col()) > 1) {
                 effects.add(new Effect(Effect.Kind.DEATH, lastPlayerPos, t));
+                Sfx.play(Sfx.Id.DEATH);
                 lastDeathMillis = t;
                 effects.add(new Effect(Effect.Kind.SPAWN, now, t + SPAWN_DELAY_MS));
             }

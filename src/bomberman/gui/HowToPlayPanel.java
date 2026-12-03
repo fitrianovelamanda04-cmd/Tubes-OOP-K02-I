@@ -30,6 +30,7 @@ final class HowToPlayPanel extends JPanel {
         {"R", "Ledakkan Remote Bomb"},
         {"P / Esc", "Pause"},
         {"Enter", "Main lagi setelah menang atau kalah"},
+        {"M", "Musik menu nyala / mati"},
     };
 
     HowToPlayPanel(Runnable onBack) {
@@ -50,7 +51,9 @@ final class HowToPlayPanel extends JPanel {
             card.add(new KeyRow(k[0], k[1]));
             card.add(Box.createRigidArea(new Dimension(0, 5)));
         }
-        card.add(Box.createRigidArea(new Dimension(0, 14)));
+        card.add(Box.createRigidArea(new Dimension(0, 10)));
+        card.add(UiKit.label("Musik menu: \"Wanderer at Night\" oleh Zambolino (freetouse.com/music)", Font.PLAIN, 12, new Color(0xCDB4B9)));
+        card.add(Box.createRigidArea(new Dimension(0, 10)));
         card.add(UiKit.button("Kembali", onBack));
         JPanel center = new JPanel(new java.awt.GridBagLayout());
         center.setOpaque(false);

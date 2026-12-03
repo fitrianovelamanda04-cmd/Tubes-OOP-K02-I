@@ -281,7 +281,7 @@ final class UiKit {
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) { hover = true; anim.start(); }
                 @Override public void mouseExited(MouseEvent e) { hover = false; down = false; anim.start(); }
-                @Override public void mousePressed(MouseEvent e) { down = true; flash = 1; anim.start(); repaint(); }
+                @Override public void mousePressed(MouseEvent e) { Sfx.play(Sfx.Id.CLICK); down = true; flash = 1; anim.start(); repaint(); }
                 @Override public void mouseReleased(MouseEvent e) { down = false; repaint(); }
             });
         }

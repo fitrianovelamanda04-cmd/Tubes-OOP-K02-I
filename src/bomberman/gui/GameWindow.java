@@ -23,6 +23,7 @@ public final class GameWindow extends JFrame {
     private final JPanel root = new JPanel(cards);
     private final GamePanel panel = new GamePanel();
     private final GameSystem game;
+    private final MusicPlayer music = new MusicPlayer();
 
     public GameWindow() {
         super("Nangor Blast");
@@ -30,7 +31,9 @@ public final class GameWindow extends JFrame {
         this.game = new GameSystem(() -> new SwingRenderer(panel), false);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
-        root.add(new MenuPanel(game::startNewGame, () -> cards.show(root, CARD_HOW_TO_PLAY), this::exit), CARD_MENU);
+        MenuPanel menu = new MenuPanel(game::startNewGame, () -> cards.show(root, CARD_HOW_TO_PLAY), this::exit);
+        menu.setMusic(music);
+        root.add(menu, CARD_MENU);
         root.add(new HowToPlayPanel(() -> cards.show(root, CARD_MENU)), CARD_HOW_TO_PLAY);
         root.add(panel, CARD_GAME);
         add(root);
@@ -44,26 +47,54 @@ public final class GameWindow extends JFrame {
         game.addStateListener((oldState, newState) ->
                 SwingUtilities.invokeLater(() -> onStateChanged(newState)));
         cards.show(root, CARD_MENU);
+
+        // tombol M mematikan/menyalakan musik menu dari layar mana pun
+        javax.swing.JRootPane rp = getRootPane();
+        rp.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), "toggleMusic");
+        rp.getActionMap().put("toggleMusic", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                music.toggleMute();
+                menu.repaint();
+            }
+        });
     }
 
     /** Dipanggil dari thread UI setiap GameState berubah. */
     private void onStateChanged(GameState state) {
         switch (state) {
             case MENU -> {
+                GameMusic.fadeOut();
+                music.fadeIn();
                 panel.hideOverlay();
                 cards.show(root, CARD_MENU);
             }
             case PLAYING -> {
+                music.fadeOut();
+                GameMusic.fadeIn();
                 panel.hideOverlay();
                 cards.show(root, CARD_GAME);
                 panel.requestFocusInWindow();
             }
-            case PAUSED -> panel.showOverlay("PAUSED", null, List.of(
+            case PAUSED -> {
+                GameMusic.fadeOut();
+                panel.showOverlay("PAUSED", null, List.of(
                     UiKit.button("Resume", game::resumeGame),
                     UiKit.button("Restart", game::startNewGame),
                     UiKit.button("Main Menu", game::returnToMainMenu)));
-            case WIN -> showGameOverLater(GameState.WIN, "VICTORY!", 300);
-            case LOSE -> showGameOverLater(GameState.LOSE, "GAME OVER", 1100);
+            }
+            case WIN -> {
+                GameMusic.fadeOut();
+                Sfx.play(Sfx.Id.WIN);
+                showGameOverLater(GameState.WIN, "VICTORY!", 300);
+            }
+            case LOSE -> {
+                GameMusic.fadeOut();
+                javax.swing.Timer t = new javax.swing.Timer(900, e -> Sfx.play(Sfx.Id.GAME_OVER));
+                t.setRepeats(false);
+                t.start();
+                showGameOverLater(GameState.LOSE, "GAME OVER", 1100);
+            }
         }
     }
 
@@ -92,6 +123,7 @@ public final class GameWindow extends JFrame {
     }
 
     public void open() {
+        music.fadeIn();
         setVisible(true);
     }
 }
