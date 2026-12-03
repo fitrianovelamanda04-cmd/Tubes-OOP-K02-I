@@ -2,13 +2,10 @@ package bomberman.model.enemy.movement;
 
 import bomberman.model.Position;
 import bomberman.model.map.GameMap;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/** F05.2: perpindahan PATROL/CHASE berdasarkan jarak 3 tile. */
 public class ChaseMovement implements EnemyMovement {
     public static final int DEFAULT_DETECTION_RANGE = 3;
     private final List<Position> patrolRoute;
@@ -25,27 +22,20 @@ public class ChaseMovement implements EnemyMovement {
         if (patrolRoute.isEmpty() || detectionRange <= 0) {
             throw new IllegalArgumentException("Route patrol dan detection range wajib valid");
         }
-        this.patrolRoute = new ArrayList<>();
-        for (int i = 0; i < patrolRoute.size(); i++) {
-            this.patrolRoute.add(Objects.requireNonNull(patrolRoute.get(i)));
-        }
+        this.patrolRoute = List.copyOf(patrolRoute);
         this.detectionRange = detectionRange;
     }
 
     public ChaseState getState() { return state; }
     public int getDetectionRange() { return detectionRange; }
-    public List<Position> getPatrolRoute() { return Collections.unmodifiableList(patrolRoute); }
+    public List<Position> getPatrolRoute() { return patrolRoute; }
 
     @Override
     public void updateDetection(Position current, Position target) {
         Objects.requireNonNull(current);
-        // F05.2: status berubah ketika player masuk/keluar jarak deteksi,
-        // bukan hanya ketika musuh sudah waktunya melangkah.
-        // ASUMSI INTEGRASI C: jarak 3 tile menggunakan Manhattan distance.
         boolean detected = target != null && Pathfinder.manhattan(current, target) <= detectionRange;
         ChaseState nextState = detected ? ChaseState.CHASE : ChaseState.PATROL;
         if (state == ChaseState.CHASE && nextState == ChaseState.PATROL) {
-            // Pilih waypoint saat transisi saja, agar tidak bolak-balik tiap tick.
             routeIndex = nearestWaypoint(current);
         }
         state = nextState;
@@ -61,7 +51,6 @@ public class ChaseMovement implements EnemyMovement {
                                  Predicate<Position> extraBlocked) {
         Objects.requireNonNull(current);
         Objects.requireNonNull(map);
-        // Juga mendukung pemanggilan strategi secara langsung tanpa NormalEnemy.
         updateDetection(current, target);
         if (state == ChaseState.CHASE) {
             return Pathfinder.stepToward(current, target, map, extraBlocked);
@@ -83,6 +72,5 @@ public class ChaseMovement implements EnemyMovement {
             }
         }
         return nearest;
-
     }
 }

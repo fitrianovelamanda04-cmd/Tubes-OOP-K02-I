@@ -6,7 +6,6 @@ import bomberman.model.map.GameMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** F05.3.4: sinar pada baris/kolom player saat warning dimulai; berhenti di Block. */
 public final class BeamAttack implements AttackPattern {
     @Override
     public Set<Position> affectedTiles(Position origin, Position target, Direction facing,
@@ -18,8 +17,6 @@ public final class BeamAttack implements AttackPattern {
         boolean horizontal = facing == Direction.LEFT || facing == Direction.RIGHT;
         addBeamLine(result, target, horizontal, map, origin);
         if (phase >= 2) {
-            // ASUMSI INTEGRASI C: sinar kedua memakai garis tetangga +1 jika valid,
-            // atau -1 pada tepi map. Orientasi didasarkan pada arah hadap saat warning.
             Position adjacent;
             if (horizontal) {
                 int next = target.row() + 1 < map.rows() ? target.row() + 1 : target.row() - 1;
@@ -37,10 +34,6 @@ public final class BeamAttack implements AttackPattern {
 
     private void addBeamLine(Set<Position> result, Position targetLine, boolean horizontal,
                              GameMap map, Position origin) {
-        // ASUMSI GEOMETRI C: beam dipancarkan dari proyeksi posisi Hades ke
-        // baris/kolom target yang dikunci saat WARNING, lalu merambat di kedua
-        // arah sampai Block. Ini mempertahankan garis melewati posisi player
-        // pada arena terbuka tanpa membuat serangan muncul di belakang Block.
         Position source = horizontal
                 ? new Position(targetLine.row(), origin.col())
                 : new Position(origin.row(), targetLine.col());

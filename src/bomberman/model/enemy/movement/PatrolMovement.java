@@ -2,13 +2,10 @@ package bomberman.model.enemy.movement;
 
 import bomberman.model.Position;
 import bomberman.model.map.GameMap;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/** F05.2: patrol mengikuti urutan waypoint yang ditentukan. */
 public class PatrolMovement implements EnemyMovement {
     private final List<Position> route;
     private int routeIndex;
@@ -18,14 +15,10 @@ public class PatrolMovement implements EnemyMovement {
         if (route.isEmpty()) {
             throw new IllegalArgumentException("Route patrol tidak boleh kosong");
         }
-        this.route = new ArrayList<>();
-        for (int i = 0; i < route.size(); i++) {
-            this.route.add(Objects.requireNonNull(route.get(i), "waypoint tidak boleh null"));
-        }
-        this.routeIndex = 0;
+        this.route = List.copyOf(route);
     }
 
-    public List<Position> getRoute() { return Collections.unmodifiableList(route); }
+    public List<Position> getRoute() { return route; }
     public int getRouteIndex() { return routeIndex; }
 
     @Override

@@ -41,6 +41,7 @@ public class MapLoader {
                 switch (symbol) {
                     case 'P' -> map.addPlayerSpawn(p);
                     case 'E' -> map.addEnemySpawn(p);
+                    case 'C' -> map.addChaseSpawn(p);
                     case 'B' -> map.addBossSpawn(p);
                     case 'X' -> map.addExit(p);
                     default -> { }

@@ -51,7 +51,10 @@ public final class RenderDemo {
         Position player = map.playerSpawns().get(0).plus(0, Math.min(step, 3));
         List<Sprite> sprites = new java.util.ArrayList<>();
         sprites.add(Sprite.player(player));
-        map.enemySpawns().forEach(p -> sprites.add(Sprite.enemy(p)));
+        for (int i = 0; i < map.enemySpawns().size(); i++) {
+            Position p = map.enemySpawns().get(i);
+            sprites.add(map.isChaseSpawn(p) ? Sprite.chaseEnemy(p) : Sprite.enemy(p));
+        }
         map.bossSpawns().forEach(p -> sprites.add(Sprite.boss(p)));
         HudInfo hud = new HudInfo(3, step * 10, timeLeft, "NORMAL", "PLAYING");
         return new RenderSnapshot(map, sprites, hud);

@@ -5,15 +5,6 @@ import bomberman.model.map.GameMap;
 
 import java.util.Objects;
 
-/**
- * F05.1: kelas dasar untuk Normal Enemy dan Boss Enemy.
- *
- * ASUMSI INTEGRASI B: branch yang diterima belum mempunyai Entity dan Damageable.
- * Enemy sementara berdiri sendiri, dengan takeDamage(int) sebagai titik integrasi
- * yang dapat diadaptasi ke Damageable milik anggota B nanti.
- * ASUMSI INTEGRASI A: GameSystem bertanggung jawab menambahkan skor satu kali
- * setelah mendeteksi transisi musuh dari aktif menjadi tidak aktif.
- */
 public abstract class Enemy {
     protected volatile Position position;
     protected volatile int health;
@@ -38,7 +29,6 @@ public abstract class Enemy {
     public final int getScoreValue() { return scoreValue; }
     public final boolean isActive() { return active; }
 
-    /** Normal Enemy rentan selama masih aktif; BossEnemy memiliki aturan sendiri. */
     public boolean isVulnerable() { return active; }
 
     public synchronized void takeDamage(int amount) {
@@ -56,15 +46,8 @@ public abstract class Enemy {
     }
 
     protected void onDefeated() {
-        // ASUMSI INTEGRASI A: tidak menghapus enemy dari koleksi saat loop sedang update.
-        // GameSystem yang menghapus atau menyembunyikannya dan menambahkan scoreValue.
     }
 
-    /**
-     * True bila Player menempati tile yang sama dengan enemy.
-     * ASUMSI INTEGRASI B: Player yang mencoba memasuki tile enemy juga dianggap
-     * kontak oleh kode collision milik Player sebelum posisi mereka berubah.
-     */
     public boolean isTouching(Position playerPos) {
         return active && position.equals(playerPos);
     }

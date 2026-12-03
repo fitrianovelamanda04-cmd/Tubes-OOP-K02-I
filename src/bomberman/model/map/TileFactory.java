@@ -16,6 +16,7 @@ public final class TileFactory {
         // simbol spawn: tile dasarnya lantai biasa
         register('P', FloorTile::new);
         register('E', FloorTile::new);
+        register('C', FloorTile::new);
         register('B', FloorTile::new);
         register('X', FloorTile::new);
     }

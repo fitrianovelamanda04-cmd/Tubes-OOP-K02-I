@@ -13,7 +13,7 @@ import java.util.List;
  */
 public class MapEditor {
     
-    public static final String SYMBOLS = "#DR.HPEBX";
+    public static final String SYMBOLS = "#DR.HPECBX";
 
     private final int rows = MapValidator.EXPECTED_ROWS;
     private final int cols = MapValidator.EXPECTED_COLS;

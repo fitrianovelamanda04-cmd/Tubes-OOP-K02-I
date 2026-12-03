@@ -168,7 +168,7 @@ public class MapMakerMenu {
     private void printHelp() {
         System.out.println("\n--- MAP MAKER ---");
         System.out.println("Simbol: # tembok  D blok hancur  R blok kuat  . lantai  H lava");
-        System.out.println("        P player  E musuh (harus 5)  B boss  X pintu keluar");
+        System.out.println("        P player  E patrol  C chase (E + C harus 5)  B boss  X pintu keluar");
         System.out.println("Perintah:");
         System.out.println("  set <baris> <kolom> <simbol>");
         System.out.println("  fill <baris1> <kolom1> <baris2> <kolom2> <simbol>");

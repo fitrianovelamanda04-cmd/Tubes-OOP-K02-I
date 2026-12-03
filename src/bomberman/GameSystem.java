@@ -12,6 +12,7 @@ import bomberman.model.enemy.BossState;
 import bomberman.model.enemy.Enemy;
 import bomberman.model.enemy.EnemyHitTracker;
 import bomberman.model.enemy.EnemySpawner;
+import bomberman.model.enemy.NormalEnemy;
 import bomberman.model.environment.EnvironmentManager;
 import bomberman.model.environment.LavaTile;
 import bomberman.model.environment.RedMountainTiles;
@@ -572,6 +573,8 @@ public class GameSystem {
                         sprites.add(Sprite.explosion(atk));
                     }
                 }
+            } else if (e instanceof NormalEnemy normal && normal.isChaseEnemy()) {
+                sprites.add(Sprite.chaseEnemy(e.getPosition()));
             } else {
                 sprites.add(Sprite.enemy(e.getPosition()));
             }
