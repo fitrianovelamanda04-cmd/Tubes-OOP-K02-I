@@ -21,6 +21,19 @@ make run     # menjalankan game
 make clean   # menghapus folder out/
 ```
 
+## Versi GUI (bonus)
+
+```bash
+make run-gui   # menjalankan versi Swing (tema Red Mountain 2.5D); versi terminal tetap lewat make run
+```
+
+Audio GUI: musik menu (file WAV), musik gameplay prosedural yang makin tegang saat boss muncul, serta efek suara (ledakan, damage, boss, menang, dll.) yang disintesis lewat kode, tanpa file tambahan. Tombol `M` (atau ikon speaker di pojok kanan atas menu) mematikan atau menyalakan semua suara. Bila perangkat audio atau file musik tidak ada, game tetap berjalan tanpa suara. File WAV buatan sendiri di `assets/sfx/` dan `assets/music/game.wav` otomatis menggantikan suara sintesis (lihat `assets/sfx/README.txt`).
+
+## Kredit
+
+- Font tampilan GUI: Lilita One (SIL Open Font License), lisensi di `assets/fonts/OFL.txt`.
+- Musik menu: "Wanderer at Night" oleh Zambolino, dari [Free To Use](https://freetouse.com/music). Aslinya MP3 3:48; di repo disimpan versi WAV mono 22 kHz sepanjang 112 detik (`assets/music/menu.wav`) agar ukuran repo kecil.
+
 ## Struktur repository
 
 | Folder / file | Isi |
