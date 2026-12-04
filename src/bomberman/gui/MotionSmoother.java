@@ -46,6 +46,10 @@ final class MotionSmoother {
 
     private final List<Track> tracks = new ArrayList<>();
     private final Map<Sprite, Track> bySprite = new IdentityHashMap<>();
+    // Peta snapshot sebelumnya. Thread game bisa mengirim snapshot baru saat EDT masih
+    // menggambar snapshot lama; tanpa peta ini sprite lama tidak dikenali sehingga gambar
+    // melompat ke petak aslinya dan player kembali menghadap bawah (glitch arah).
+    private Map<Sprite, Track> previousBySprite = new IdentityHashMap<>();
     private long lastStep = System.nanoTime();
     private java.util.Set<Long> bombCells = new java.util.HashSet<>();
     private static final long WALK_HOLD_MS = 300;
@@ -55,6 +59,7 @@ final class MotionSmoother {
         return switch (s.symbol()) {
             case 'P', 'Q' -> 'P';
             case 'E' -> 'E';
+            case 'C' -> 'C';
             case 'B' -> 'B';
             default -> 0;
         };
@@ -65,6 +70,7 @@ final class MotionSmoother {
         for (Track t : tracks) {
             t.matched = false;
         }
+        previousBySprite = new IdentityHashMap<>(bySprite);
         bySprite.clear();
         long nowMs = System.currentTimeMillis();
         java.util.Set<Long> bombsNow = new java.util.HashSet<>();
@@ -157,9 +163,39 @@ final class MotionSmoother {
         }
     }
 
+    /**
+     * Mencari track untuk sprite yang sedang digambar: snapshot terbaru, lalu snapshot sebelumnya,
+     * lalu track sejenis terdekat (jika EDT tertinggal lebih dari satu snapshot).
+     */
+    private Track trackOf(Sprite s) {
+        Track t = bySprite.get(s);
+        if (t == null) {
+            t = previousBySprite.get(s);
+        }
+        if (t != null) {
+            return t;
+        }
+        char cls = classOf(s);
+        if (cls == 0) {
+            return null;
+        }
+        int bestDist = MAX_STEP + 1;
+        for (Track candidate : tracks) {
+            if (candidate.cls != cls) {
+                continue;
+            }
+            int d = Math.abs(candidate.targetRow - s.position().row()) + Math.abs(candidate.targetCol - s.position().col());
+            if (d < bestDist) {
+                bestDist = d;
+                t = candidate;
+            }
+        }
+        return t;
+    }
+
     /** @return {baris, kolom} posisi gambar sprite (pecahan petak); sprite diam mengembalikan posisi petaknya. */
     synchronized double[] visual(Sprite s) {
-        Track t = bySprite.get(s);
+        Track t = trackOf(s);
         if (t == null) {
             return new double[] {s.position().row(), s.position().col()};
         }
@@ -168,7 +204,7 @@ final class MotionSmoother {
 
     /** Animasi player untuk sprite 'P'/'Q'. */
     synchronized PlayerAnim playerAnim(Sprite s) {
-        Track t = bySprite.get(s);
+        Track t = trackOf(s);
         if (t == null || t.cls != 'P') {
             return PlayerAnim.IDLE;
         }

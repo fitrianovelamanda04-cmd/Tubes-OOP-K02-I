@@ -169,6 +169,7 @@ final class CartoonPainter {
         switch (sprite.symbol()) {
             case 'P', 'Q' -> drawPlayer(g, x, y, s);
             case 'E' -> drawEnemy(g, x, y, s);
+            case 'C' -> drawChaseEnemy(g, x, y, s);
             case 'B' -> drawBoss(g, x, y, s);
             case 'o' -> drawBomb(g, x, y, s);
             case 'u' -> drawTypedBomb(g, 1, x, y, s);
@@ -213,6 +214,21 @@ final class CartoonPainter {
             return;
         }
         blob(g, x, y, s, theme.enemyTop(), theme.enemyBottom());
+        eyes(g, x, y, s, true);
+    }
+
+    // Musuh pengejar: Kalajengking Hijau Racun, sedikit lebih besar dari tile.
+    private void drawChaseEnemy(Graphics2D g, int x, int y, int s) {
+        if (drawImage(g, "chase-enemy", x, y, s)) {
+            return;
+        }
+        if (theme.oblique()) {
+            Graphics2D c = (Graphics2D) g.create();
+            characters.chaseEnemy(c, x, y, s);
+            c.dispose();
+            return;
+        }
+        blob(g, x, y, s, new Color(0x3FB860), new Color(0x0E3A1E));
         eyes(g, x, y, s, true);
     }
 

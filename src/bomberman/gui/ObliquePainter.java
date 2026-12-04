@@ -115,6 +115,9 @@ final class ObliquePainter {
                     g.setColor(SHADOW);
                     if (sp.symbol() == 'B') {
                         g.fill(new Ellipse2D.Double(x - s * 0.22, y + s * 0.64, s * 1.44, s * 0.32));
+                    } else if (sp.symbol() == 'C') {
+                        // pengejar digambar lebih besar dari tile, bayangannya ikut melebar
+                        g.fill(new Ellipse2D.Double(x + s * 0.02, y + s * 0.64, s * 0.96, s * 0.3));
                     } else {
                         g.fill(new Ellipse2D.Double(x + s * 0.18, y + s * 0.66, s * 0.64, s * 0.24));
                     }

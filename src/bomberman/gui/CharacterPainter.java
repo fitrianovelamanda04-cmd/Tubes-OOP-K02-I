@@ -15,7 +15,7 @@ import java.awt.geom.RoundRectangle2D;
 /**
  * Karakter bertema Red Mountain, digambar lewat kode:
  * Deeper (penyelidik berhelm tambang), makhluk anomali (batu berkristal ungu yang menyala),
- * dan Hades (mesin tambang tempur dengan bor dan cerobong asap).
+ * kalajengking hijau racun (musuh pengejar), dan Hades (mesin tambang tempur dengan bor dan cerobong asap).
  * Semua mengikuti cerita di spesifikasi dan sedikit bergoyang supaya terasa hidup.
  */
 final class CharacterPainter {
@@ -330,6 +330,161 @@ final class CharacterPainter {
         g.fill(poly(42, 76, 44, 79, 46, 76));
         g.fill(poly(54, 76, 56, 79, 58, 76));
         g.dispose();
+    }
+
+    private static void angryEye(Graphics2D g, double cx, double cy, double r, boolean left, Color core, Color glow) {
+        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx, cy), (float) (r * 2.4),
+                new float[] {0f, 1f}, new Color[] {glow, new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 0)}));
+        g.fill(new Ellipse2D.Double(cx - r * 2.4, cy - r * 2.4, r * 4.8, r * 4.8));
+        Path2D e = left
+                ? poly(cx - r, cy - r * 0.7, cx + r, cy, cx + r * 0.7, cy + r * 0.8, cx - r * 0.8, cy + r * 0.5)
+                : poly(cx + r, cy - r * 0.7, cx - r, cy, cx - r * 0.7, cy + r * 0.8, cx + r * 0.8, cy + r * 0.5);
+        g.setColor(core);
+        g.fill(e);
+        g.setColor(INK);
+        g.draw(e);
+        g.fill(new Ellipse2D.Double(cx - r * 0.2, cy - r * 0.1, r * 0.4, r * 0.7));
+    }
+
+    // ===== Kalajengking Hijau Racun (chase enemy, simbol 'C') =====
+    // Digambar dalam kotak 100 x 100, diskalakan CHASE_SCALE x tile dan berdiri di dasar tile
+    // (hanya tampilan; logika tetap satu tile). Animasi 1 detik di-cache 16 frame per ukuran.
+
+    static final double CHASE_SCALE = 1.35;
+    private static final int CHASE_FRAMES = 16;
+    private static final double CHASE_PERIOD = 1.0;
+    private static final double CHASE_MARGIN = 0.12;
+    private static final Color CHASE_SHELL_TOP = new Color(0x1E5A3A);
+    private static final Color CHASE_SHELL_BOTTOM = new Color(0x07180F);
+    private static final Color CHASE_NEON = new Color(0x7DFF3A);
+    private static final Color CHASE_SPIKE = new Color(0xB6FF5A);
+    private final java.util.Map<Integer, java.awt.image.BufferedImage[]> chaseCache = new java.util.HashMap<>();
+
+    void chaseEnemy(Graphics2D g0, int x, int y, int s) {
+        int size = (int) Math.round(s * CHASE_SCALE);
+        java.awt.image.BufferedImage[] frames = chaseCache.computeIfAbsent(s, k -> new java.awt.image.BufferedImage[CHASE_FRAMES]);
+        int idx = (int) (((t() % CHASE_PERIOD) / CHASE_PERIOD) * CHASE_FRAMES) % CHASE_FRAMES;
+        int m = (int) Math.ceil(size * CHASE_MARGIN);
+        if (frames[idx] == null) {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size + 2 * m, size + 2 * m, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D ig = img.createGraphics();
+            try {
+                CartoonPainter.enableQuality(ig);
+                chaseAt(ig, m, m, size, (double) idx / CHASE_FRAMES);
+            } finally {
+                ig.dispose();
+            }
+            frames[idx] = img;
+        }
+        // rata tengah secara horizontal, kaki di dasar tile
+        g0.drawImage(frames[idx], x - (size - s) / 2 - m, y - (size - s) - m, null);
+    }
+
+    // phase 0..1 dalam satu siklus animasi; menghadap kanan.
+    private void chaseAt(Graphics2D g0, int x, int y, int size, double phase) {
+        Graphics2D g = (Graphics2D) g0.create();
+        double w = Math.sin(phase * 2 * Math.PI);
+        g.translate(x, y);
+        g.scale(size / 100.0, size / 100.0);
+
+        // aura racun yang berdenyut dan gelembung yang naik
+        double pulse = 0.5 + 0.5 * w;
+        g.setPaint(new RadialGradientPaint(new Point2D.Double(54, 56), 52f, new float[] {0.2f, 1f},
+                new Color[] {new Color(60, 255, 90, (int) (60 + 40 * pulse)), new Color(60, 255, 90, 0)}));
+        g.fill(new Ellipse2D.Double(2, 4, 104, 104));
+        for (int i = 0; i < 4; i++) {
+            double ph = (phase + i * 0.25) % 1.0;
+            g.setColor(new Color(CHASE_SPIKE.getRed(), CHASE_SPIKE.getGreen(), CHASE_SPIKE.getBlue(), (int) (200 * (1 - ph))));
+            g.fill(new Ellipse2D.Double(18 + i * 21 - 1.8, 80 - ph * 70 - 1.8, 3.6, 3.6));
+        }
+        g.setColor(new Color(0, 0, 0, 110));
+        g.fill(new Ellipse2D.Double(5, 88.5, 90, 9));
+
+        java.awt.Paint shell = new GradientPaint(0, 40, CHASE_SHELL_TOP, 0, 86, CHASE_SHELL_BOTTOM);
+
+        // empat pasang kaki, bergerak bergantian
+        g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(INK);
+        for (int i = 0; i < 4; i++) {
+            double sw = (i % 2 == 0 ? w : -w) * 3;
+            double lx = 32 + i * 9;
+            g.draw(new Path2D.Double(poly(lx, 74, lx - 9 + sw, 80, lx - 11 + sw, 91, lx - 9 + sw, 80)));
+            g.draw(new Path2D.Double(poly(lx + 4, 76, lx + 11 - sw, 84, lx + 13 - sw, 92, lx + 11 - sw, 84)));
+        }
+        g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+        // ekor beruas berduri
+        double[][] seg = {{24, 70, 10}, {13, 56, 9.5}, {11, 40, 9}, {18, 25, 8.5}, {32, 16, 8}};
+        for (double[] sg : seg) {
+            fillDraw(g, poly(sg[0] - 3, sg[1] - sg[2] + 2, sg[0] - 6, sg[1] - sg[2] - 6, sg[0] + 2, sg[1] - sg[2] + 1), CHASE_SPIKE);
+            fillDraw(g, new Ellipse2D.Double(sg[0] - sg[2], sg[1] - sg[2], sg[2] * 2, sg[2] * 2), shell);
+            g.setColor(CHASE_NEON);
+            g.fill(new Ellipse2D.Double(sg[0] - 2.5, sg[1] - 2.5, 5, 5));
+        }
+
+        // sengat menyala
+        double st = w * 2.5;
+        g.setPaint(new RadialGradientPaint(new Point2D.Double(46, 16 + st), 16f, new float[] {0f, 1f},
+                new Color[] {new Color(76, 224, 32, 230), new Color(76, 224, 32, 0)}));
+        g.fill(new Ellipse2D.Double(30, st, 32, 32));
+        fillDraw(g, poly(38, 10 + st, 58, 16 + st, 40, 24 + st),
+                new GradientPaint(38, 10, new Color(0xEFFFC0), 58, 16, new Color(0x4CE020)));
+
+        // badan dengan garis neon
+        Ellipse2D body = new Ellipse2D.Double(26, 56, 52, 30);
+        fillDraw(g, body, shell);
+        g.setColor(new Color(255, 255, 255, 60));
+        g.fill(new Ellipse2D.Double(34, 59, 26, 7));
+        neonLine(g, 40, 58, 44, 70, 40, 84);
+        neonLine(g, 56, 57, 52, 70, 57, 85);
+        g.setColor(INK);
+        g.draw(body);
+
+        // capit bergerigi yang membuka-menutup
+        double open = 5 + w * 3;
+        for (int i = 0; i < 2; i++) {
+            double py = i == 0 ? 52 : 80;
+            double dir = i == 0 ? -1 : 1;
+            g.setColor(INK);
+            g.setStroke(new BasicStroke(7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(new Line2D.Double(70, 66 + dir * 5, 80, py));
+            g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Path2D claw = poly(76, py - 8, 99, py - 8 - open * 0.6, 92, py - 2, 95, py - 1, 90, py + 1,
+                    99, py + 8 + open * 0.6, 76, py + 8);
+            fillDraw(g, claw, shell);
+            neonLine(g, 80, py - 3, 88, py - 4);
+            g.setColor(INK);
+            g.draw(claw);
+        }
+
+        // kepala dengan empat mata magenta
+        fillDraw(g, new Ellipse2D.Double(60, 58, 24, 22), shell);
+        Color eye = new Color(0xFF3AD8);
+        Color eyeGlow = new Color(255, 60, 220, 220);
+        angryEye(g, 68, 64, 3.4, true, eye, eyeGlow);
+        angryEye(g, 77, 66, 3.4, false, eye, eyeGlow);
+        angryEye(g, 66, 72, 2.4, true, eye, eyeGlow);
+        angryEye(g, 76, 74, 2.4, false, eye, eyeGlow);
+        g.dispose();
+    }
+
+    private static void fillDraw(Graphics2D g, java.awt.Shape shape, java.awt.Paint paint) {
+        g.setPaint(paint);
+        g.fill(shape);
+        g.setColor(INK);
+        g.draw(shape);
+    }
+
+    private static void neonLine(Graphics2D g, double... pts) {
+        g.setColor(CHASE_NEON);
+        g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D path = new Path2D.Double();
+        path.moveTo(pts[0], pts[1]);
+        for (int i = 2; i < pts.length; i += 2) {
+            path.lineTo(pts[i], pts[i + 1]);
+        }
+        g.draw(path);
+        g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
     }
 
     // ===== Hades (boss) =====
