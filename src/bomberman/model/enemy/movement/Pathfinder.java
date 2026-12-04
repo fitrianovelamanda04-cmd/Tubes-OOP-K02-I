@@ -11,7 +11,6 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/** BFS 4-arah; memilih tepat satu langkah terpendek tanpa teleport. */
 public final class Pathfinder {
     private static final int[][] DELTAS = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}};
     private Pathfinder() { }
@@ -32,9 +31,6 @@ public final class Pathfinder {
         queue.add(current);
         visited.add(current);
 
-        // ASUMSI INTEGRASI A/B: tile player bisa ditandai occupied. Dalam kasus
-        // itu, Chase Enemy tetap harus mendekati tile legal terdekat, bukan diam
-        // karena BFS tidak dapat memasukkan tile tujuan ke visited.
         Position bestReachable = current;
         int bestDistance = manhattan(current, destination);
         while (!queue.isEmpty()) {

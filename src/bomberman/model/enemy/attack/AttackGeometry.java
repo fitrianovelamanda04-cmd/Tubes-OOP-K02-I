@@ -7,7 +7,6 @@ import bomberman.model.map.GameMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Helper internal untuk menghitung tile bahaya dan berhenti pada Block. */
 final class AttackGeometry {
     private AttackGeometry() { }
 
@@ -19,10 +18,6 @@ final class AttackGeometry {
         if (valid(map, p)) {
             result.add(p);
         }
-    }
-
-    static Position step(Position p, Direction d) {
-        return d.step(p);
     }
 
     static Direction leftOf(Direction d) {
@@ -47,7 +42,7 @@ final class AttackGeometry {
         Set<Position> result = new LinkedHashSet<>();
         Position current = origin;
         for (int i = 0; i < length; i++) {
-            current = step(current, direction);
+            current = direction.step(current);
             if (!valid(map, current)) {
                 break;
             }

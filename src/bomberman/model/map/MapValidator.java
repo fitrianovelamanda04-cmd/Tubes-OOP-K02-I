@@ -40,7 +40,7 @@ public class MapValidator {
 
     private boolean checkSpawnCounts(GameMap map, List<String> errors) {
         boolean ok = expectCount("titik spawn Player (P)", map.playerSpawns().size(), 1, errors);
-        ok &= expectCount("titik spawn Normal Enemy (E)", map.enemySpawns().size(), EXPECTED_ENEMY_SPAWNS, errors);
+        ok &= expectCount("titik spawn Normal Enemy (E/C)", map.enemySpawns().size(), EXPECTED_ENEMY_SPAWNS, errors);
         ok &= expectCount("titik spawn Boss (B)", map.bossSpawns().size(), 1, errors);
         ok &= expectCount("pintu keluar (X)", map.exits().size(), 1, errors);
         return ok;

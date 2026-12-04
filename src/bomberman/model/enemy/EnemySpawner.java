@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Pembuatan 5 Normal Enemy dan 1 Hades berdasarkan titik spawn map (F00.3). */
 public final class EnemySpawner {
     private EnemySpawner() { }
 
@@ -20,13 +19,11 @@ public final class EnemySpawner {
         List<Enemy> enemies = new ArrayList<>();
         for (int i = 0; i < map.enemySpawns().size(); i++) {
             Position spawn = map.enemySpawns().get(i);
-            // ASUMSI INTEGRASI C: 3 Patrol dan 2 Chase, rute berupa dua waypoint
-            // di sekitar spawn jika ada ruang. Spesifikasi membebaskan komposisi.
             List<Position> route = routeFor(map, spawn);
-            if (i < 3) {
-                enemies.add(new NormalEnemy(spawn, new PatrolMovement(route)));
-            } else {
+            if (map.isChaseSpawn(spawn)) {
                 enemies.add(new NormalEnemy(spawn, new ChaseMovement(route)));
+            } else {
+                enemies.add(new NormalEnemy(spawn, new PatrolMovement(route)));
             }
         }
         enemies.add(new Hades(map.bossSpawns().get(0)));

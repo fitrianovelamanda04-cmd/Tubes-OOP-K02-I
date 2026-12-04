@@ -12,16 +12,17 @@ import bomberman.model.enemy.BossState;
 import bomberman.model.enemy.Enemy;
 import bomberman.model.enemy.EnemyHitTracker;
 import bomberman.model.enemy.EnemySpawner;
+import bomberman.model.enemy.NormalEnemy;
 import bomberman.model.environment.EnvironmentManager;
 import bomberman.model.environment.LavaTile;
 import bomberman.model.environment.RedMountainTiles;
 import bomberman.model.map.GameMap;
 import bomberman.model.map.MapException;
 import bomberman.model.map.MapLoader;
+import bomberman.model.map.MapPowerUpPlacer;
 import bomberman.model.map.MapValidator;
 import bomberman.model.map.Tile;
 import bomberman.model.map.TileFactory;
-import bomberman.model.map.MapPowerUpPlacer;
 import bomberman.model.player.Player;
 import bomberman.model.powerup.PowerUp;
 import bomberman.model.powerup.PowerUpDropper;
@@ -50,6 +51,7 @@ public class GameSystem {
     private static final String DEFAULT_MAP_PATH = "config/red-mountain.txt";
     private static final int DEFAULT_TIME_SECONDS = 180;
     private static final String DEFAULT_STATUS = "W/A/S/D: Gerak | SPACE: Bom | R: Detonate | 1/2/3: Tipe Bom | P: Pause";
+    private static final String DEFAULT_STATUS_MULTI = "P1: WASD/B/R/123 | P2: Arrows/Enter/O/789 | P: Pause";
     private static final long STATUS_DURATION_MS = 3000L;
 
     private final Logger logger;
@@ -57,19 +59,27 @@ public class GameSystem {
 
     private GameMap currentMap;
     private EnvironmentManager environmentManager;
-    private Player player;
+    private final List<PlayerSlot> players = new ArrayList<>();
     private Position playerSpawn;
+    private int playerCount = 1;
+
+    private static final class PlayerSlot {
+        private final Player player;
+        private final EnemyHitTracker hitTracker = new EnemyHitTracker();
+        private final Map<LavaTile, Integer> lastLavaEruptionHit = new IdentityHashMap<>();
+        private long lastMoveTimeMillis;
+
+        private PlayerSlot(Position spawn) {
+            player = new Player(spawn, Direction.DOWN);
+        }
+    }
 
     private final List<Enemy> enemies;
     private final List<Bomb> bombs;
     private final List<Explosion> explosions;
     private final PowerUpField powerUpField;
     private final PowerUpDropper powerUpDropper;
-    private final EnemyHitTracker hitTracker;
-
-    private final Map<LavaTile, Integer> lastLavaEruptionHit;
     private long nextExplosionId = 1L;
-    private long lastMoveTimeMillis = 0L;
 
     private int score;
     private double timeRemaining;
@@ -80,6 +90,7 @@ public class GameSystem {
     private volatile GameState gameState;
 
     private GameRenderer renderer;
+    private String mapPath; 
 
     // Pembuat renderer. Terminal: AnsiTerminalRenderer baru tiap kali dibuka. GUI: renderer Swing yang sama.
     private final Supplier<GameRenderer> rendererFactory;
@@ -92,7 +103,12 @@ public class GameSystem {
 
     /** Mode terminal (perilaku lama, tidak berubah). */
     public GameSystem() {
-        this(AnsiTerminalRenderer::forSystemOut, true);
+        this(new Scanner(System.in));
+    }
+
+    /** Mode terminal dengan Scanner bersama (dipakai MainMenu agar tidak ada dua Scanner). */
+    GameSystem(Scanner scanner) {
+        this(AnsiTerminalRenderer::forSystemOut, true, scanner);
     }
 
     /**
@@ -100,17 +116,19 @@ public class GameSystem {
      * @param terminalMode    true: baca keyboard dari terminal dan pakai menu teks; false: mode GUI
      */
     public GameSystem(Supplier<GameRenderer> rendererFactory, boolean terminalMode) {
+        this(rendererFactory, terminalMode, new Scanner(System.in));
+    }
+
+    private GameSystem(Supplier<GameRenderer> rendererFactory, boolean terminalMode, Scanner scanner) {
         this.rendererFactory = rendererFactory;
         this.terminalMode = terminalMode;
         this.logger = Logger.getLogger(GameSystem.class.getName());
-        this.scanner = new Scanner(System.in);
+        this.scanner = scanner;
         this.enemies = new ArrayList<>();
         this.bombs = new ArrayList<>();
         this.explosions = new ArrayList<>();
         this.powerUpField = new PowerUpField();
         this.powerUpDropper = new PowerUpDropper();
-        this.hitTracker = new EnemyHitTracker();
-        this.lastLavaEruptionHit = new IdentityHashMap<>();
         this.score = 0;
         this.timeRemaining = DEFAULT_TIME_SECONDS;
         this.statusMessage = "PLAYING";
@@ -118,6 +136,14 @@ public class GameSystem {
     }
 
     public synchronized void initializeGame() {
+        initializeGame(1);
+    }
+
+    public synchronized void initializeGame(int playerCount) {
+        if (playerCount != 1 && playerCount != 2) {
+            throw new IllegalArgumentException("Player count must be 1 or 2.");
+        }
+        this.playerCount = playerCount;
         logger.info("Initializing Nangor Blast game system...");
         this.score = 0;
         this.timeRemaining = DEFAULT_TIME_SECONDS;
@@ -125,18 +151,18 @@ public class GameSystem {
         this.bombs.clear();
         this.explosions.clear();
         this.powerUpField.clear();
-        this.hitTracker.reset();
-        this.lastLavaEruptionHit.clear();
+        this.players.clear();
         this.nextExplosionId = 1L;
-        this.lastMoveTimeMillis = 0L;
-        this.statusMessage = DEFAULT_STATUS;
+        this.statusMessage = defaultStatus();
         this.statusExpiresAt = 0L;
 
-        this.currentMap = loadMap(DEFAULT_MAP_PATH);
+        this.currentMap = loadMap(mapPath != null ? mapPath : DEFAULT_MAP_PATH); //B03
         if (this.currentMap != null) {
             this.environmentManager = EnvironmentManager.fromMap(this.currentMap);
             this.playerSpawn = this.currentMap.playerSpawns().get(0);
-            this.player = new Player(this.playerSpawn, Direction.DOWN);
+            for (int i = 0; i < playerCount; i++) {
+                players.add(new PlayerSlot(playerSpawn));
+            }
             this.enemies.addAll(EnemySpawner.spawn(this.currentMap));
             setGameState(GameState.PLAYING);
             logger.info("Game initialized successfully.");
@@ -166,10 +192,14 @@ public class GameSystem {
         return null;
     }
 
+    public void setMapPath(String mapPath) {
+        this.mapPath = mapPath;
+    } //B03
+
     public void restart() {
         logger.info("Restarting game...");
         closeRenderer();
-        initializeGame();
+        initializeGame(playerCount);
         startGameProcess();
     }
 
@@ -248,14 +278,38 @@ public class GameSystem {
 
     // ===== Input Player =====
 
+    public synchronized int getPlayerCount() {
+        return playerCount;
+    }
+
+    private boolean isActive(Player player) {
+        return player.isAlive() && !player.needsRespawn();
+    }
+
+    private String playerLabel(Player player) {
+        if (playerCount == 1) {
+            return "";
+        }
+        return player == players.get(0).player ? "P1: " : "P2: ";
+    }
+
     public synchronized void handlePlayerMove(Direction direction) {
-        if (this.gameState != GameState.PLAYING || player == null || !player.isAlive() || player.needsRespawn()) {
+        handlePlayerMove(0, direction);
+    }
+
+    public synchronized void handlePlayerMove(int playerIndex, Direction direction) {
+        if (gameState != GameState.PLAYING || playerIndex < 0 || playerIndex >= players.size()) {
+            return;
+        }
+        PlayerSlot slot = players.get(playerIndex);
+        Player player = slot.player;
+        if (!isActive(player)) {
             return;
         }
 
         long now = System.currentTimeMillis();
         long minIntervalMillis = (long) (1000.0 / player.getSpeed());
-        if (now - lastMoveTimeMillis < minIntervalMillis) {
+        if (now - slot.lastMoveTimeMillis < minIntervalMillis) {
             return;
         }
 
@@ -265,112 +319,197 @@ public class GameSystem {
         // Cek apakah tile target ditempati musuh aktif (blocked entry tetap dihitung kontak oleh EnemyHitTracker)
         for (Enemy enemy : enemies) {
             if (enemy.isActive() && enemy.getPosition().equals(target)) {
-                if (hitTracker.tryContactHit(enemy, current, true, player.isInvulnerable())) {
-                    damagePlayer();
+                if (slot.hitTracker.tryContactHit(enemy, current, true, player.isInvulnerable())) {
+                    damagePlayer(player);
                 }
+                checkGameOver();
                 renderFrame();
                 return;
             }
         }
 
         // Cek batas map, walkability tile, dan bom aktif
-        if (!currentMap.isWalkable(target) || isOccupiedByBomb(target)) {
+        if (!currentMap.isWalkable(target)) {
+            return;
+        }
+
+        Bomb targetBomb = getBombAt(target);
+        if (targetBomb != null) {
+            if (player.canKickBomb() && !targetBomb.isSliding()
+                    && canBombMoveTo(direction.step(target))) {
+                targetBomb.kick(direction);
+                slot.lastMoveTimeMillis = now;
+                setStatus(playerLabel(player) + "Bom ditendang ke arah " + direction + "!");
+            }
+            renderFrame();
             return;
         }
 
         player.moveTo(target);
-        lastMoveTimeMillis = now;
+        slot.lastMoveTimeMillis = now;
 
         // Ambil Power-Up jika ada di tile tujuan
         Optional<PowerUpType> collected = powerUpField.collectAt(target, player);
         if (collected.isPresent()) {
             addScore(50);
-            setStatus("Power-Up didapat: " + collected.get());
+            setStatus(playerLabel(player) + "Power-Up didapat: " + collected.get());
         }
 
-        checkHazardsAndVictory();
+        checkHazard(slot);
         checkGameOver();
         renderFrame();
     }
 
     public synchronized void handlePlaceBomb() {
-        if (this.gameState != GameState.PLAYING || player == null) {
+        handlePlaceBomb(0);
+    }
+
+    public synchronized void handlePlaceBomb(int playerIndex) {
+        if (gameState != GameState.PLAYING || playerIndex < 0 || playerIndex >= players.size()) {
+            return;
+        }
+        PlayerSlot slot = players.get(playerIndex);
+        Player player = slot.player;
+        if (!isActive(player)) {
             return;
         }
         Position pos = player.getPosition();
         if (isOccupiedByBomb(pos)) {
-            setStatus("Sudah ada bom di posisi ini!");
+            setStatus(playerLabel(player) + "Sudah ada bom di posisi ini!");
             renderFrame();
             return;
         }
         Optional<Bomb> placed = player.placeBomb();
         if (placed.isPresent()) {
             bombs.add(placed.get());
-            setStatus("Bom " + placed.get().getType() + " dipasang!");
+            setStatus(playerLabel(player) + "Bom " + placed.get().getType() + " dipasang!");
         } else {
-            setStatus("Kapasitas bom penuh!");
+            setStatus(playerLabel(player) + "Kapasitas bom penuh!");
         }
         renderFrame();
     }
 
     public synchronized void handleDetonateRemote() {
-        if (this.gameState != GameState.PLAYING || player == null) {
+        handleDetonateRemote(0);
+    }
+
+    public synchronized void handleDetonateRemote(int playerIndex) {
+        if (gameState != GameState.PLAYING || playerIndex < 0 || playerIndex >= players.size()) {
+            return;
+        }
+        PlayerSlot slot = players.get(playerIndex);
+        Player player = slot.player;
+        if (!isActive(player)) {
             return;
         }
         int triggered = ChainReaction.detonateRemote(bombs, player);
         if (triggered > 0) {
-            setStatus("Remote Bomb diledakkan!");
+            setStatus(playerLabel(player) + "Remote Bomb diledakkan!");
             resolveExplosions();
         } else {
-            setStatus("Tidak ada Remote Bomb aktif.");
+            setStatus(playerLabel(player) + "Tidak ada Remote Bomb aktif.");
         }
         renderFrame();
     }
 
     public synchronized void handleSelectBombType(BombType type) {
-        if (this.gameState != GameState.PLAYING || player == null) {
+        handleSelectBombType(0, type);
+    }
+
+    public synchronized void handleSelectBombType(int playerIndex, BombType type) {
+        if (gameState != GameState.PLAYING || playerIndex < 0 || playerIndex >= players.size()) {
+            return;
+        }
+        PlayerSlot slot = players.get(playerIndex);
+        Player player = slot.player;
+        if (!isActive(player)) {
             return;
         }
         if (player.selectBombType(type)) {
-            setStatus("Tipe bom dipilih: " + type);
+            setStatus(playerLabel(player) + "Tipe bom dipilih: " + type);
         } else {
-            setStatus("Remote Bomb belum terbuka (butuh Remote Detonator)!");
+            setStatus(playerLabel(player) + "Remote Bomb belum terbuka (butuh Remote Detonator)!");
         }
         renderFrame();
     }
 
     private boolean isOccupiedByBomb(Position p) {
-        for (Bomb b : bombs) {
-            if (b.occupies(p)) {
-                return true;
+        return getBombAt(p) != null;
+    }
+
+    private Bomb getBombAt(Position p) {
+        for (int i = 0; i < bombs.size(); i++) {
+            Bomb bomb = bombs.get(i);
+            if (bomb.occupies(p)) {
+                return bomb;
             }
         }
-        return false;
+        return null;
+    }
+
+    private boolean canBombMoveTo(Position nextPos) {
+        if (currentMap == null || !currentMap.isWalkable(nextPos) || isOccupiedByBomb(nextPos)) {
+            return false;
+        }
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i).player;
+            if (isActive(player) && player.getPosition().equals(nextPos)) {
+                return false;
+            }
+        }
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (enemy.isActive() && enemy.getPosition().equals(nextPos)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void updateSlidingBombs(double dt) {
+        for (int i = 0; i < bombs.size(); i++) {
+            Bomb bomb = bombs.get(i);
+            if (bomb.isSliding() && bomb.advanceSlideTimer(dt)) {
+                Position nextPos = bomb.getSlideDirection().step(bomb.getPosition());
+                if (canBombMoveTo(nextPos)) {
+                    bomb.setPosition(nextPos);
+                } else {
+                    bomb.stopSliding();
+                }
+            }
+        }
     }
 
     // ===== Update Loop: Enemy =====
 
     public synchronized void updateEnemies(double dt) {
-        if (this.gameState != GameState.PLAYING || player == null || currentMap == null) {
+        if (gameState != GameState.PLAYING || players.isEmpty() || currentMap == null) {
             return;
         }
 
-        Position playerPos = player.getPosition();
-        for (Enemy enemy : enemies) {
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
             if (!enemy.isActive()) {
                 continue;
             }
-            enemy.update(dt, currentMap, playerPos);
-
-            // Cek kontak langsung musuh -> player
-            if (hitTracker.tryContactHit(enemy, playerPos, false, player.isInvulnerable())) {
-                damagePlayer();
+            Player target = nearestPlayer(enemy.getPosition());
+            if (target != null) {
+                enemy.update(dt, currentMap, target.getPosition());
             }
 
-            // Cek serangan area Boss -> player
-            if (enemy instanceof BossEnemy boss) {
-                if (hitTracker.tryBossAttackHit(boss, playerPos, player.isInvulnerable())) {
-                    damagePlayer();
+            for (int j = 0; j < players.size(); j++) {
+                PlayerSlot slot = players.get(j);
+                Player player = slot.player;
+                if (!isActive(player)) {
+                    continue;
+                }
+                Position playerPos = player.getPosition();
+                if (slot.hitTracker.tryContactHit(enemy, playerPos, false, player.isInvulnerable())) {
+                    damagePlayer(player);
+                }
+                if (isActive(player) && enemy instanceof BossEnemy boss
+                        && slot.hitTracker.tryBossAttackHit(boss, playerPos, player.isInvulnerable())) {
+                    damagePlayer(player);
                 }
             }
         }
@@ -380,29 +519,52 @@ public class GameSystem {
         renderFrame();
     }
 
+    private Player nearestPlayer(Position position) {
+        Player nearest = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i).player;
+            if (!isActive(player)) {
+                continue;
+            }
+            Position p = player.getPosition();
+            int distance = Math.abs(position.row() - p.row()) + Math.abs(position.col() - p.col());
+            if (distance < bestDistance) {
+                nearest = player;
+                bestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
     // ===== Update Loop: Bomb, Explosion, Lava, Timer, Respawn =====
 
     public synchronized void updateWorld(double dt) {
-        if (this.gameState != GameState.PLAYING || player == null || currentMap == null) {
+        if (this.gameState != GameState.PLAYING || players.isEmpty() || currentMap == null) {
             return;
         }
 
         // 1. Update timer permainan & timer invulnerability player
         timeRemaining = Math.max(0.0, timeRemaining - dt);
-        player.update(dt);
+        for (int i = 0; i < players.size(); i++) {
+            PlayerSlot slot = players.get(i);
+            Player player = slot.player;
+            player.update(dt);
 
-        // Respawn player jika sedang menunggu respawn
-        if (player.needsRespawn() && player.isAlive()) {
-            Position safeSpot = findSafeRespawnPosition();
-            player.respawn(safeSpot);
-            hitTracker.reset();
-            setStatus("Respawn! Kebal sementara.");
+            // Respawn player jika sedang menunggu respawn
+            if (player.needsRespawn() && player.isAlive()) {
+                player.respawn(findSafeRespawnPosition());
+                slot.hitTracker.reset();
+                setStatus(playerLabel(player) + "Respawn! Kebal sementara.");
+            }
         }
 
         // 2. Update Environment (LavaTile siklus DORMANT -> WARNING -> ERUPTING)
         if (environmentManager != null) {
             environmentManager.updateAll(dt);
         }
+
+        updateSlidingBombs(dt);
 
         // 3. Update fuse semua bom aktif & proses chain reaction
         for (Bomb bomb : bombs) {
@@ -416,9 +578,11 @@ public class GameSystem {
             Explosion exp = expIt.next();
             long explosionId = nextExplosionId++;
 
-            // Cek hit ke player
-            if (exp.covers(player.getPosition()) && exp.registerHit(player)) {
-                damagePlayer();
+            for (int i = 0; i < players.size(); i++) {
+                Player player = players.get(i).player;
+                if (isActive(player) && exp.covers(player.getPosition()) && exp.registerHit(player)) {
+                    damagePlayer(player);
+                }
             }
 
             // Cek hit ke semua musuh & boss
@@ -449,7 +613,9 @@ public class GameSystem {
         }
 
         cleanupDefeatedEnemies();
-        checkHazardsAndVictory();
+        for (int i = 0; i < players.size(); i++) {
+            checkHazard(players.get(i));
+        }
         checkGameOver();
         renderFrame();
     }
@@ -476,8 +642,9 @@ public class GameSystem {
         }
     }
 
-    private void checkHazardsAndVictory() {
-        if (player == null || !player.isAlive() || player.needsRespawn()) {
+    private void checkHazard(PlayerSlot slot) {
+        Player player = slot.player;
+        if (!isActive(player)) {
             return;
         }
 
@@ -487,17 +654,20 @@ public class GameSystem {
         // Cek bahaya LavaTile saat ERUPTING (maksimal 1 damage per nomor erupsi)
         if (currentTile instanceof LavaTile lava && lava.isHazardous()) {
             int eruptionId = lava.eruptionCount();
-            Integer lastHit = lastLavaEruptionHit.get(lava);
+            Integer lastHit = slot.lastLavaEruptionHit.get(lava);
             if (lastHit == null || lastHit != eruptionId) {
-                lastLavaEruptionHit.put(lava, eruptionId);
-                damagePlayer();
+                slot.lastLavaEruptionHit.put(lava, eruptionId);
+                damagePlayer(player);
             }
         }
     }
 
-    private void damagePlayer() {
-        if (player != null && player.takeDamage(1)) {
-            setStatus("Terkena serangan! Sisa nyawa: " + player.getLives());
+    private void damagePlayer(Player player) {
+        if (player.takeDamage(1)) {
+            setStatus(playerLabel(player) + "Terkena serangan! Sisa nyawa: " + player.getLives());
+            if (playerCount == 2 && !player.isAlive()) {
+                ChainReaction.detonateRemote(bombs, player);
+            }
         }
     }
 
@@ -536,7 +706,7 @@ public class GameSystem {
     }
 
     public synchronized void renderFrame() {
-        if (renderer == null || currentMap == null || player == null) {
+        if (renderer == null || currentMap == null || players.isEmpty()) {
             return;
         }
 
@@ -583,18 +753,30 @@ public class GameSystem {
                                 : new Sprite(atk, 'x', AnsiColor.BRIGHT_RED, Sprite.LAYER_EXPLOSION));
                     }
                 }
+            } else if (e instanceof NormalEnemy normal && normal.isChaseEnemy()) {
+                sprites.add(Sprite.chaseEnemy(e.getPosition()));
             } else {
                 sprites.add(Sprite.enemy(e.getPosition()));
             }
         }
 
         // 4. Player
-        if (player.isAlive() && !player.needsRespawn()) {
-            if (!terminalMode && player.isInvulnerable()) {
-                // Hanya mode GUI: 'Q' = player sedang kebal (GUI membuatnya berkedip)
-                sprites.add(new Sprite(player.getPosition(), 'Q', AnsiColor.GREEN, Sprite.LAYER_PLAYER));
-            } else {
-                sprites.add(Sprite.player(player.getPosition()));
+        Player first = players.get(0).player;
+        Player second = playerCount == 2 ? players.get(1).player : null;
+        if (second != null && isActive(first) && isActive(second)
+                && first.getPosition().equals(second.getPosition())) {
+            sprites.add(Sprite.overlap(first.getPosition()));
+        } else {
+            if (isActive(first)) {
+                if (second == null && !terminalMode && first.isInvulnerable()) {
+                    // Hanya mode GUI 1 pemain: 'Q' = player sedang kebal (GUI membuatnya berkedip)
+                    sprites.add(new Sprite(first.getPosition(), 'Q', AnsiColor.GREEN, Sprite.LAYER_PLAYER));
+                } else {
+                    sprites.add(second == null ? Sprite.player(first.getPosition()) : Sprite.playerOne(first.getPosition()));
+                }
+            }
+            if (second != null && isActive(second)) {
+                sprites.add(Sprite.playerTwo(second.getPosition()));
             }
         }
 
@@ -625,16 +807,18 @@ public class GameSystem {
             }
         }
         HudInfo hud = new HudInfo(
-                player.getLives(),
+                first.getLives(),
                 score,
                 (int) Math.ceil(timeRemaining),
-                player.getSelectedBombType().name(),
+                first.getSelectedBombType().name(),
                 currentStatus(),
                 statusSeq,
                 bossHp,
                 bossMaxHp,
                 bossVulnLeft,
-                bossView
+                bossView,
+                second == null ? -1 : second.getLives(),
+                second == null ? "" : second.getSelectedBombType().name()
         );
 
         renderer.render(new RenderSnapshot(currentMap, sprites, hud));
@@ -662,7 +846,12 @@ public class GameSystem {
     }
 
     private String currentStatus() {
-        return System.currentTimeMillis() < statusExpiresAt ? statusMessage : DEFAULT_STATUS;
+        return System.currentTimeMillis() < statusExpiresAt ? statusMessage : defaultStatus();
+    }
+
+    // Petunjuk tombol bawaan, mengikuti jumlah pemain.
+    private String defaultStatus() {
+        return playerCount == 2 ? DEFAULT_STATUS_MULTI : DEFAULT_STATUS;
     }
 
     private char symbolForPowerUp(PowerUpType type) {
@@ -693,21 +882,35 @@ public class GameSystem {
     }
 
     public synchronized void checkGameOver() {
-        if (this.gameState == GameState.LOSE || this.gameState == GameState.WIN) {
+        if (gameState != GameState.PLAYING || players.isEmpty()) {
             return;
         }
 
-        if (player != null && !player.isAlive()) {
-            logger.info("Player died. Game Over.");
+        int totalLives = 0;
+        boolean atExit = false;
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i).player;
+            totalLives += player.getLives();
+            if (isActive(player) && currentMap.exits().contains(player.getPosition())) {
+                atExit = true;
+            }
+        }
+        if (totalLives == 0 || timeRemaining <= 0) {
             setGameState(GameState.LOSE);
-        } else if (timeRemaining <= 0) {
-            logger.info("Time is up. Game Over.");
-            setGameState(GameState.LOSE);
-        } else if (enemies.isEmpty() && player != null && currentMap.exits().contains(player.getPosition())) {
-            logger.info("All enemies defeated and player reached exit! Victory!");
+            return;
+        }
+
+        boolean enemiesDefeated = true;
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (enemy.isActive() && (playerCount == 1 || enemy instanceof BossEnemy)) {
+                enemiesDefeated = false;
+                break;
+            }
+        }
+        if (enemiesDefeated && atExit) {
             calculateTimeBonus();
-            int lifeBonus = player.getLives() * 100;
-            addScore(lifeBonus);
+            addScore(totalLives * 100);
             setGameState(GameState.WIN);
         }
     }
@@ -734,12 +937,15 @@ public class GameSystem {
     }
 
     public void pause() {
-        if (this.gameState == GameState.PLAYING) {
+        synchronized (this) {
+            if (gameState != GameState.PLAYING) {
+                return;
+            }
             logger.info("Game paused.");
             setGameState(GameState.PAUSED);
             closeRenderer();
-            showPauseMenu();
         }
+        showPauseMenu();
     }
 
     private void showPauseMenu() {
@@ -753,7 +959,7 @@ public class GameSystem {
         if ("1".equals(choice)) {
             resume();
         } else if ("2".equals(choice)) {
-            initializeGame();
+            initializeGame(playerCount);
             if (getGameState() == GameState.PLAYING) {
                 resume();
             }
@@ -772,10 +978,10 @@ public class GameSystem {
         renderFrame();
     }
 
-    private void returnToMenu() {
+    synchronized void returnToMenu() {
         logger.info("Returning to main menu.");
-        closeRenderer();
         setGameState(GameState.MENU);
+        closeRenderer();
     }
 
     // ===== Kontrol non-blocking (dipakai GUI; tidak membaca Scanner / System.out) =====

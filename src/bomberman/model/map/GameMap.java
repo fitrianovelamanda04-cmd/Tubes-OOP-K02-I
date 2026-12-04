@@ -4,6 +4,8 @@ import bomberman.model.Position;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 // Game Map(F07)
 public class GameMap {
@@ -11,6 +13,7 @@ public class GameMap {
     private final Grid<Tile> tiles;
     private final List<Position> playerSpawns = new ArrayList<>();
     private final List<Position> enemySpawns = new ArrayList<>();
+    private final Set<Position> chaseSpawns = new HashSet<>();
     private final List<Position> bossSpawns = new ArrayList<>();
     private final List<Position> exits = new ArrayList<>();
 
@@ -43,6 +46,11 @@ public class GameMap {
 
     public void addPlayerSpawn(Position p) { playerSpawns.add(p); }
     public void addEnemySpawn(Position p) { enemySpawns.add(p); }
+    public void addChaseSpawn(Position p) {
+        addEnemySpawn(p);
+        chaseSpawns.add(p);
+    }
+    public boolean isChaseSpawn(Position p) { return chaseSpawns.contains(p); }
     public void addBossSpawn(Position p) { bossSpawns.add(p); }
     public void addExit(Position p) { exits.add(p); }
 

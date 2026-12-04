@@ -15,16 +15,6 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 
-/**
- * F05.3.1: dua fase, warning 1 s, serangan, cooldown 5 s,
- * dan vulnerability hanya 4 detik pertama cooldown tertentu.
- *
- * ASUMSI INTEGRASI A: update(dt, map, playerPos) dipanggil game loop; update
- * tidak memotong nyawa Player secara langsung. Gunakan getActiveAttackTiles()
- * dan getCurrentAttackId() agar Player hanya kena sekali per aktivasi.
- * ASUMSI INTEGRASI B: damage dari satu Explosion harus dipanggil tepat sekali,
- * atau pakai overload takeBombDamage(type, explosionId) untuk deduplikasi.
- */
 public abstract class BossEnemy extends Enemy {
     public static final double WARNING_SECONDS = 1.0;
     public static final double COOLDOWN_SECONDS = 5.0;
@@ -94,11 +84,6 @@ public abstract class BossEnemy extends Enemy {
         takeDamage(bombType == BombType.PUMPED ? 2 : 1);
     }
 
-    /**
-     * Deduplikasi satu damage event dari satu explosion ID.
-     * ASUMSI INTEGRASI B: caller memberi ID stabil dan unik pada setiap ledakan,
-     * bukan pada setiap tick selama ledakan masih aktif.
-     */
     public final synchronized void takeBombDamage(BombType bombType, long explosionId) {
         Objects.requireNonNull(bombType);
         if (isVulnerable() && damagedByExplosion.add(explosionId)) {
@@ -148,7 +133,7 @@ public abstract class BossEnemy extends Enemy {
                 vulnerable = false;
             }
             if (stateTimeRemaining <= 1e-9) {
-                advanceState(map);
+                advanceState();
                 if (state == BossState.READY) {
                     startWarning(map, playerPos);
                 }
@@ -163,7 +148,6 @@ public abstract class BossEnemy extends Enemy {
         direction = Direction.towards(position, target, direction);
         AttackPattern next = selectAttack(map, target);
         if (next == null) {
-            // Tidak ada pola yang dapat mencapai target: tetap READY sampai tick berikut.
             return;
         }
         currentAttack = next;
@@ -179,14 +163,12 @@ public abstract class BossEnemy extends Enemy {
         attackSequence++;
     }
 
-    private void advanceState(GameMap map) {
+    private void advanceState() {
         switch (state) {
             case WARNING -> {
                 state = BossState.ATTACKING;
                 stateTimeRemaining = currentAttack.durationSeconds(currentPhase);
                 activeAttackTiles.clear();
-                // Target/facing/phase dicatat ketika WARNING. Bentuk tile ditahan
-                // agar pergantian fase/destroy block tidak menggeser warning.
                 activeAttackTiles.addAll(warningTiles);
                 warningTiles.clear();
             }
@@ -213,6 +195,5 @@ public abstract class BossEnemy extends Enemy {
         warningTiles.clear();
         activeAttackTiles.clear();
         stateTimeRemaining = 0;
-        // ASUMSI INTEGRASI A: GameSystem memberikan scoreValue saat boss mati.
     }
 }

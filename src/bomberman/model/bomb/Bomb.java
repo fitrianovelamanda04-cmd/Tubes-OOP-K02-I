@@ -1,6 +1,7 @@
 package bomberman.model.bomb;
 
 import bomberman.model.BombType;
+import bomberman.model.Direction;
 import bomberman.model.Position;
 import bomberman.model.map.GameMap;
 import bomberman.model.player.Player;
@@ -36,7 +37,10 @@ public abstract class Bomb {
     // Toleransi pembulatan double, mis. 3.0 - 2.9 - 0.1 tidak tepat 0.
     static final double EPSILON = 1e-9;
 
-    private final Position position;
+    private Position position;
+    private Direction slideDirection = null;
+    private double slideTimer = 0.0;
+    public static final double SLIDE_STEP_INTERVAL = 0.08;
     private final Player owner;
 
     // Jangkauan efektif bom ini, dihitung sekali saat bom dipasang.
@@ -199,5 +203,43 @@ public abstract class Bomb {
 
     public boolean isActive() {
         return active;
+    }
+
+        // ===== Mekanisme Bomb Kick (B02) =====
+
+    public void kick(Direction direction) {
+        if (active && !triggered && direction != null) {
+            this.slideDirection = direction;
+            this.slideTimer = 0.0;
+        }
+    }
+
+    public void stopSliding() {
+        this.slideDirection = null;
+        this.slideTimer = 0.0;
+    }
+
+    public boolean isSliding() {
+        return active && !triggered && slideDirection != null;
+    }
+
+    public Direction getSlideDirection() {
+        return slideDirection;
+    }
+
+    public boolean advanceSlideTimer(double deltaTime) {
+        if (!isSliding()) {
+            return false;
+        }
+        slideTimer += deltaTime;
+        if (slideTimer >= SLIDE_STEP_INTERVAL) {
+            slideTimer -= SLIDE_STEP_INTERVAL;
+            return true;
+        }
+        return false;
+    }
+
+    public void setPosition(Position newPosition) {
+    this.position = Objects.requireNonNull(newPosition, "Posisi tidak boleh null.");
     }
 }
