@@ -763,17 +763,24 @@ public class GameSystem {
         // 4. Player
         Player first = players.get(0).player;
         Player second = playerCount == 2 ? players.get(1).player : null;
-        if (second != null && isActive(first) && isActive(second)
+        if (!terminalMode) {
+            // Mode GUI: tiap pemain selalu punya sprite sendiri (juga saat menumpuk), dengan simbol
+            // khusus saat kebal supaya GUI bisa membuatnya berkedip.
+            // P1: 'P' / 'Q' (kebal). P2: '2' / '@' (kebal).
+            if (isActive(first)) {
+                sprites.add(new Sprite(first.getPosition(), first.isInvulnerable() ? 'Q' : 'P',
+                        AnsiColor.GREEN, Sprite.LAYER_PLAYER));
+            }
+            if (second != null && isActive(second)) {
+                sprites.add(new Sprite(second.getPosition(), second.isInvulnerable() ? '@' : '2',
+                        AnsiColor.BLUE, Sprite.LAYER_PLAYER));
+            }
+        } else if (second != null && isActive(first) && isActive(second)
                 && first.getPosition().equals(second.getPosition())) {
             sprites.add(Sprite.overlap(first.getPosition()));
         } else {
             if (isActive(first)) {
-                if (second == null && !terminalMode && first.isInvulnerable()) {
-                    // Hanya mode GUI 1 pemain: 'Q' = player sedang kebal (GUI membuatnya berkedip)
-                    sprites.add(new Sprite(first.getPosition(), 'Q', AnsiColor.GREEN, Sprite.LAYER_PLAYER));
-                } else {
-                    sprites.add(second == null ? Sprite.player(first.getPosition()) : Sprite.playerOne(first.getPosition()));
-                }
+                sprites.add(second == null ? Sprite.player(first.getPosition()) : Sprite.playerOne(first.getPosition()));
             }
             if (second != null && isActive(second)) {
                 sprites.add(Sprite.playerTwo(second.getPosition()));
@@ -988,7 +995,12 @@ public class GameSystem {
 
     /** Mulai game baru dari awal (state MENU/WIN/LOSE/PAUSED). */
     public synchronized void startNewGame() {
-        initializeGame();
+        startNewGame(playerCount);
+    }
+
+    /** Mulai game baru dengan 1 (Single Player) atau 2 pemain (Local Multiplayer co-op). */
+    public synchronized void startNewGame(int playerCount) {
+        initializeGame(playerCount);
         if (getGameState() == GameState.PLAYING) {
             startGameProcess();
         }

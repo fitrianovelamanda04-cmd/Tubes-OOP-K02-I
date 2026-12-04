@@ -58,11 +58,17 @@ final class MotionSmoother {
     private static char classOf(Sprite s) {
         return switch (s.symbol()) {
             case 'P', 'Q' -> 'P';
+            case '2', '@' -> '2';
             case 'E' -> 'E';
             case 'C' -> 'C';
             case 'B' -> 'B';
+            case 'o', 'u', 'm' -> 'o'; // bom: supaya bom yang ditendang meluncur halus
             default -> 0;
         };
+    }
+
+    private static boolean isPlayer(char cls) {
+        return cls == 'P' || cls == '2';
     }
 
     /** Dipanggil setiap ada snapshot baru dari game. */
@@ -99,13 +105,14 @@ final class MotionSmoother {
                     best = t;
                 }
             }
-            if (best == null || bestDist > MAX_STEP) {
+            // bom hanya meluncur satu petak per langkah; lompatan lebih jauh berarti bom lain
+            if (best == null || bestDist > (cls == 'o' ? 1 : MAX_STEP)) {
                 best = new Track(cls, r, c);
             } else {
                 best.matched = true;
             }
             best.matched = true;
-            if (cls == 'P') {
+            if (isPlayer(cls)) {
                 int dr = r - best.targetRow;
                 int dc = c - best.targetCol;
                 if (Math.abs(dr) + Math.abs(dc) == 1) {
@@ -136,7 +143,7 @@ final class MotionSmoother {
         double k = 1.0 - Math.exp(-dt / TAU_SECONDS);
         long nowMs = System.currentTimeMillis();
         for (Track t : tracks) {
-            if (t.cls == 'P') {
+            if (isPlayer(t.cls)) {
                 boolean walkingNow = nowMs - t.lastMove < WALK_HOLD_MS;
                 if (walkingNow && !t.walking) {
                     t.startMillis = nowMs;
@@ -202,10 +209,10 @@ final class MotionSmoother {
         return new double[] {t.row, t.col};
     }
 
-    /** Animasi player untuk sprite 'P'/'Q'. */
+    /** Animasi player untuk sprite P1 ('P'/'Q') dan P2 ('2'/'@'). */
     synchronized PlayerAnim playerAnim(Sprite s) {
         Track t = trackOf(s);
-        if (t == null || t.cls != 'P') {
+        if (t == null || !isPlayer(t.cls)) {
             return PlayerAnim.IDLE;
         }
         long now = System.currentTimeMillis();

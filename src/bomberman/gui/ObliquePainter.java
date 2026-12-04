@@ -107,7 +107,7 @@ final class ObliquePainter {
                 double[] v = motion.visual(sp);
                 int bucket = Math.min(map.rows() - 1, Math.max(0, (int) Math.floor(v[0] + 0.05)));
                 if (bucket == r) {
-                    int x = left + (int) Math.round(v[1] * s);
+                    int x = left + (int) Math.round((v[1] + GamePanel.coopNudge(sp, standing)) * s);
                     int y = top + (int) Math.round(v[0] * s);
                     if (sp.symbol() == 'B' && snap.hud().bossVulnerable()) {
                         drawHitTile(g, v, left, top, s);
@@ -121,7 +121,7 @@ final class ObliquePainter {
                     } else {
                         g.fill(new Ellipse2D.Double(x + s * 0.18, y + s * 0.66, s * 0.64, s * 0.24));
                     }
-                    boolean blinkOff = sp.symbol() == 'Q' && (System.currentTimeMillis() / 90) % 2 == 0;
+                    boolean blinkOff = (sp.symbol() == 'Q' || sp.symbol() == '@') && (System.currentTimeMillis() / 90) % 2 == 0;
                     if (blinkOff) {
                         g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.3f));
                     }

@@ -31,6 +31,23 @@ final class CharacterPainter {
      * Deeper digambar dalam kotak 100 x 100 supaya mudah dianimasikan: siklus jalan (ayun kaki dan
      * tangan, bobbing, kemiringan), napas saat diam, squash-stretch, pasang bom, dan arah hadap.
      */
+    // Warna baju dan helm. P1 oranye-kuning, P2 biru-putih supaya mudah dibedakan.
+    private static final Color[] SUIT_P1 = {new Color(0xFF9F1C), new Color(0xE36414), new Color(0xFFE066),
+            new Color(0xFFD60A), new Color(0xFFF3B0)};
+    private static final Color[] SUIT_P2 = {new Color(0x4CC3FF), new Color(0x1F6FD6), new Color(0xE0F7FF),
+            new Color(0xF2F6FF), new Color(0xFFFFFF)};
+    private Color[] suit = SUIT_P1;
+
+    /** Menggambar Deeper; secondPlayer = true memakai warna P2 (biru-putih). */
+    void player(Graphics2D g0, int x, int y, int tile, PlayerAnim a, boolean secondPlayer) {
+        suit = secondPlayer ? SUIT_P2 : SUIT_P1;
+        try {
+            player(g0, x, y, tile, a);
+        } finally {
+            suit = SUIT_P1;
+        }
+    }
+
     void player(Graphics2D g0, int x, int y, int tile, PlayerAnim a) {
         Graphics2D g = (Graphics2D) g0.create();
         final double s = 100, cx = 50, y0 = 0;
@@ -100,9 +117,9 @@ final class CharacterPainter {
             gb.translate(-50, 0);
         }
         RoundRectangle2D body = new RoundRectangle2D.Double(cx - 24, 44, 48, 40, 18, 18);
-        gb.setPaint(new GradientPaint(0, 44, new Color(0xFF9F1C), 0, 84, new Color(0xE36414)));
+        gb.setPaint(new GradientPaint(0, 44, suit[0], 0, 84, suit[1]));
         gb.fill(body);
-        gb.setColor(new Color(0xFFE066));
+        gb.setColor(suit[2]);
         gb.fill(new Rectangle2D.Double(cx - 24, 64, 48, 5)); // pita reflektif
         stroke(gb, s, 0.05);
         gb.setColor(INK);
@@ -159,9 +176,9 @@ final class CharacterPainter {
             helmet.curveTo(cx - 28, 58, cx + 28, 58, cx + 28, 30);
             helmet.closePath();
         }
-        g.setColor(new Color(0xFFD60A));
+        g.setColor(suit[3]);
         g.fill(helmet);
-        g.setColor(new Color(0xFFF3B0));
+        g.setColor(suit[4]);
         g.fill(new Ellipse2D.Double(cx - 16 + hx * 0.5, 7, 14, 7));
         g.setColor(INK);
         g.draw(helmet);
@@ -207,13 +224,13 @@ final class CharacterPainter {
         return angle;
     }
 
-    private static void arm(Graphics2D g, double sx, double sy, double angle, boolean far, PlayerAnim a) {
+    private void arm(Graphics2D g, double sx, double sy, double angle, boolean far, PlayerAnim a) {
         Graphics2D ga = (Graphics2D) g.create();
         ga.translate(sx, sy);
         ga.rotate(angle);
         double len = a.place() >= 0 && a.fx() == 0 ? 20 - 5 * Math.sin(a.place() * Math.PI) : 22;
         RoundRectangle2D sleeve = new RoundRectangle2D.Double(-4.8, -2, 9.6, len, 9, 9);
-        ga.setPaint(far ? new Color(0xE36414) : new Color(0xFF9F1C));
+        ga.setPaint(far ? suit[1] : suit[0]);
         ga.fill(sleeve);
         ga.setStroke(new BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         ga.setColor(INK);

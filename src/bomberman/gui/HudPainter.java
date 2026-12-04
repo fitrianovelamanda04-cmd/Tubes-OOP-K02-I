@@ -27,6 +27,7 @@ final class HudPainter {
         int total = left * 2 + width;
         boolean urgent = hud.timeLeftSeconds() <= 30;
         String key = hud.lives() + "|" + hud.score() + "|" + hud.timeLeftSeconds() + "|" + hud.selectedBomb()
+                + "|" + hud.playerTwoLives() + "|" + hud.playerTwoBomb()
                 + "|" + left + "|" + width + "|" + height + "|" + (urgent ? (System.currentTimeMillis() / 400) % 2 : 0);
         if (hudCache == null || !key.equals(hudKey) || hudCache.getWidth() != total || hudCache.getHeight() != height) {
             if (hudCache == null || hudCache.getWidth() != total || hudCache.getHeight() != height) {
@@ -55,6 +56,10 @@ final class HudPainter {
         g.fillRect(0, height - 3, left * 2 + width, 3);
 
         int cy = height / 2 - 1;
+        if (hud.isMultiplayer()) {
+            paintMultiplayer(g, hud, left, width, cy);
+            return;
+        }
         int livesWidth = Math.max(3, hud.lives()) * 32 + 14;
         int right = left + width;
         int clockLeft = right - 112;
@@ -66,6 +71,44 @@ final class HudPainter {
         drawScore(g, hud.score(), scoreCx, cy);
         drawClock(g, hud, right, cy);
         drawBombs(g, hud.selectedBomb(), clockLeft - 12, cy);
+    }
+
+    // ===== Mode 2 pemain =====
+    // [P1: nyawa + bom] [skor] [jam] [P2: nyawa + bom]; warna label mengikuti baju pemain.
+
+    private static final Color P1_COLOR = new Color(0xFF9F1C);
+    private static final Color P2_COLOR = new Color(0x4CC3FF);
+
+    private void paintMultiplayer(Graphics2D g, HudInfo hud, int left, int width, int cy) {
+        int right = left + width;
+        int p1w = playerPanelWidth(hud.lives());
+        int p2w = playerPanelWidth(hud.playerTwoLives());
+        drawPlayerPanel(g, "P1", P1_COLOR, hud.lives(), hud.selectedBomb(), left, cy);
+        drawPlayerPanel(g, "P2", P2_COLOR, hud.playerTwoLives(), hud.playerTwoBomb(), right - p2w, cy);
+        // skor dan jam berdampingan di tengah ruang yang tersisa
+        int midLeft = left + p1w;
+        int midRight = right - p2w;
+        int pair = 116 + 8 + 112;
+        int start = midLeft + Math.max(0, (midRight - midLeft - pair) / 2);
+        drawScore(g, hud.score(), start + 58, cy);
+        drawClock(g, hud, start + pair, cy);
+    }
+
+    private static int playerPanelWidth(int lives) {
+        return 38 + Math.max(3, lives) * 21 + 40;
+    }
+
+    private void drawPlayerPanel(Graphics2D g, String label, Color color, int lives, String bomb, int x, int cy) {
+        int slots = Math.max(3, lives);
+        int w = playerPanelWidth(lives);
+        plate(g, x, cy - 22, w, 44);
+        g.setFont(Fonts.display(20));
+        outlined(g, label, x + 8, cy + 8, color, INK);
+        for (int i = 0; i < slots; i++) {
+            heart(g, x + 38 + i * 21, cy - 9, 18, i < lives);
+        }
+        int type = java.util.Arrays.asList(BOMBS).indexOf(bomb);
+        paintBombIcon(g, Math.max(0, type), x + w - 20, cy + 1, 0.85, true);
     }
 
     // ===== Nyawa =====

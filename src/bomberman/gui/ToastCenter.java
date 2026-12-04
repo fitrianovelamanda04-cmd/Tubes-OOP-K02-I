@@ -109,43 +109,63 @@ final class ToastCenter {
         lastTime = t;
     }
 
-    private void classify(String s, long now) {
-        if (s == null || s.isBlank()) {
+    // Awalan pemain ("P1: " / "P2: ") dari pesan status mode 2 pemain; ditempel lagi di depan notifikasi.
+    private String who = "";
+
+    private void say(String text, Kind kind, long now) {
+        add(who + text, kind, now);
+    }
+
+    /** Memisahkan awalan "P1: " / "P2: " dari pesan status. */
+    static String[] splitPlayerPrefix(String s) {
+        if (s.startsWith("P1: ") || s.startsWith("P2: ")) {
+            return new String[] {s.substring(0, 4), s.substring(4)};
+        }
+        return new String[] {"", s};
+    }
+
+    private void classify(String status, long now) {
+        if (status == null || status.isBlank()) {
             return;
         }
-        if (s.startsWith("Power-Up didapat: ")) {
+        String[] parts = splitPlayerPrefix(status);
+        who = parts[0];
+        String s = parts[1];
+        if (s.startsWith("Bom ditendang")) {
+            say("Bom ditendang!", Kind.BOMB, now);
+        } else if (s.startsWith("Power-Up didapat: ")) {
             switch (s.substring("Power-Up didapat: ".length()).trim()) {
-                case "HEART" -> add("Dapat nyawa! +1", Kind.HEART, now);
-                case "BOMB_UP" -> add("Kapasitas bom +1", Kind.POWER, now);
-                case "FIRE_UP" -> add("Ledakan lebih luas!", Kind.POWER, now);
-                case "SPEED_UP" -> add("Kecepatan naik!", Kind.POWER, now);
-                case "REMOTE_DETONATOR" -> add("Remote Bomb terbuka! (tekan 3)", Kind.REMOTE, now);
-                default -> add(s, Kind.POWER, now);
+                case "HEART" -> say("Dapat nyawa! +1", Kind.HEART, now);
+                case "BOMB_UP" -> say("Kapasitas bom +1", Kind.POWER, now);
+                case "FIRE_UP" -> say("Ledakan lebih luas!", Kind.POWER, now);
+                case "SPEED_UP" -> say("Kecepatan naik!", Kind.POWER, now);
+                case "REMOTE_DETONATOR" -> say("Remote Bomb terbuka! (tekan " + ("P2: ".equals(who) ? "9" : "3") + ")", Kind.REMOTE, now);
+                default -> say(s, Kind.POWER, now);
             }
         } else if (s.startsWith("Bom ") && s.endsWith(" dipasang!")) {
             String type = s.substring(4, s.length() - " dipasang!".length());
-            add("Bom " + pretty(type) + " dipasang", kindOf(type), now);
+            say("Bom " + pretty(type) + " dipasang", kindOf(type), now);
         } else if (s.startsWith("Tipe bom dipilih: ")) {
             String type = s.substring("Tipe bom dipilih: ".length()).trim();
-            add("Bom " + pretty(type) + " dipilih", kindOf(type), now);
+            say("Bom " + pretty(type) + " dipilih", kindOf(type), now);
         } else if (s.startsWith("Remote Bomb diledakkan")) {
-            add("Remote Bomb meledak!", Kind.REMOTE, now);
+            say("Remote Bomb meledak!", Kind.REMOTE, now);
         } else if (s.startsWith("Tidak ada Remote Bomb")) {
-            add("Belum ada Remote Bomb terpasang", Kind.WARN, now);
+            say("Belum ada Remote Bomb terpasang", Kind.WARN, now);
         } else if (s.startsWith("Remote Bomb belum terbuka")) {
-            add("Remote Bomb terkunci, cari Remote Detonator", Kind.WARN, now);
+            say("Remote Bomb terkunci, cari Remote Detonator", Kind.WARN, now);
         } else if (s.startsWith("Kapasitas bom penuh")) {
-            add("Kapasitas bom penuh!", Kind.WARN, now);
+            say("Kapasitas bom penuh!", Kind.WARN, now);
         } else if (s.startsWith("Sudah ada bom")) {
-            add("Sudah ada bom di sini", Kind.WARN, now);
+            say("Sudah ada bom di sini", Kind.WARN, now);
         } else if (s.startsWith("Musuh dikalahkan!")) {
-            add("Musuh kalah!" + s.substring("Musuh dikalahkan!".length()), Kind.KILL, now);
+            say("Musuh kalah!" + s.substring("Musuh dikalahkan!".length()), Kind.KILL, now);
         } else if (s.startsWith("Terkena serangan!")) {
-            add("Kamu mati! " + s.substring("Terkena serangan! ".length()), Kind.DANGER, now);
+            say((who.isEmpty() ? "Kamu mati! " : "Mati! ") + s.substring("Terkena serangan! ".length()), Kind.DANGER, now);
         } else if (s.startsWith("Respawn!")) {
-            add("Hidup lagi! Kebal sementara", Kind.INFO, now);
+            say("Hidup lagi! Kebal sementara", Kind.INFO, now);
         } else {
-            add(s, Kind.INFO, now);
+            say(s, Kind.INFO, now);
         }
     }
 

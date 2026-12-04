@@ -167,7 +167,8 @@ final class CartoonPainter {
 
     void drawSprite(Graphics2D g, Sprite sprite, int x, int y, int s) {
         switch (sprite.symbol()) {
-            case 'P', 'Q' -> drawPlayer(g, x, y, s);
+            case 'P', 'Q' -> drawPlayer(g, x, y, s, false);
+            case '2', '@' -> drawPlayer(g, x, y, s, true);
             case 'E' -> drawEnemy(g, x, y, s);
             case 'C' -> drawChaseEnemy(g, x, y, s);
             case 'B' -> drawBoss(g, x, y, s);
@@ -185,17 +186,21 @@ final class CartoonPainter {
         }
     }
 
-    private void drawPlayer(Graphics2D g, int x, int y, int s) {
+    private void drawPlayer(Graphics2D g, int x, int y, int s, boolean secondPlayer) {
         if (drawImage(g, "player", x, y, s)) {
             return;
         }
         if (theme.oblique()) {
             Graphics2D c = (Graphics2D) g.create();
-            characters.player(c, x, y, s, playerAnim);
+            characters.player(c, x, y, s, playerAnim, secondPlayer);
             c.dispose();
             return;
         }
-        blob(g, x, y, s, theme.playerTop(), theme.playerBottom());
+        if (secondPlayer) {
+            blob(g, x, y, s, new Color(0x4CC3FF), new Color(0x1F6FD6));
+        } else {
+            blob(g, x, y, s, theme.playerTop(), theme.playerBottom());
+        }
         eyes(g, x, y, s, false);
         // senyum
         g.setColor(OUTLINE);

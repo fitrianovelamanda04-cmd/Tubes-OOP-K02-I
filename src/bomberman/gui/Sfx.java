@@ -16,7 +16,7 @@ import javax.sound.sampled.SourceDataLine;
  */
 final class Sfx {
     enum Id {
-        CLICK, PLACE_BOMB, EXPLODE, PICKUP, HEART, ENEMY_KILL, HURT, DEATH, WIN, GAME_OVER,
+        CLICK, PLACE_BOMB, KICK, EXPLODE, PICKUP, HEART, ENEMY_KILL, HURT, DEATH, WIN, GAME_OVER,
         BOSS_HIT, BOSS_DEFEAT, BOSS_WARN, BOSS_PUNCH, BOSS_SPIN, BOSS_BEAM, BOSS_SLAM,
         BOSS_ROAR, BOSS_VOICE_HIT, BOSS_VOICE_HIT2, BOSS_VOICE_ATTACK, BOSS_VOICE_DIE
     }
@@ -99,7 +99,7 @@ final class Sfx {
     private static long minGapNanos(Id id) {
         return switch (id) {
             case EXPLODE -> 90_000_000L;
-            case CLICK, PLACE_BOMB, PICKUP -> 40_000_000L;
+            case CLICK, PLACE_BOMB, KICK, PICKUP -> 40_000_000L;
             case BOSS_ROAR, BOSS_VOICE_HIT, BOSS_VOICE_HIT2, BOSS_VOICE_ATTACK, BOSS_VOICE_DIE -> 300_000_000L;
             default -> 120_000_000L;
         };
@@ -378,6 +378,13 @@ final class Sfx {
                 b = buf(0.16);
                 add(b, 0, tone(0.14, 260, 110, 0, 22, 0, 0), 0.85);
                 add(b, 0, noise(0.04, 0.4, 70, 3), 0.25);
+            }
+            case KICK -> {
+                // "duk" pendek lalu desis meluncur: bom ditendang
+                b = buf(0.32);
+                add(b, 0, tone(0.08, 180, 90, 0, 40, 0, 0), 0.9);
+                add(b, 0, noise(0.03, 0.6, 90, 21), 0.35);
+                add(b, 0.04, noise(0.26, 0.25, 9, 22), 0.22);
             }
             case EXPLODE -> {
                 b = buf(1.0);

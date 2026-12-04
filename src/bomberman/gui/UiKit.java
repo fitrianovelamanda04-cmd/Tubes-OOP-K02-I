@@ -36,7 +36,7 @@ final class UiKit {
     static final Color TEXT = new Color(0xEDF2F4);
     private static final Color INK = new Color(0x1B1215);
 
-    enum Icon { NONE, PLAY, BOOK, DOOR, RESUME, RESTART, HOME, BACK }
+    enum Icon { NONE, PLAY, BOOK, DOOR, RESUME, RESTART, HOME, BACK, MAP, PENCIL }
 
     private UiKit() { }
 
@@ -56,6 +56,7 @@ final class UiKit {
             case PLAY, RESUME -> new Color(0x3FBF5A);
             case RESTART -> new Color(0xFF8A1F);
             case BOOK -> new Color(0x4C9BE8);
+            case MAP, PENCIL -> new Color(0x2EC4B6);
             case HOME, DOOR, BACK -> new Color(0x8A8F9A);
             default -> new Color(0xFF8A1F);
         };
@@ -71,6 +72,8 @@ final class UiKit {
         if (t.contains("restart")) return Icon.RESTART;
         if (t.contains("menu")) return Icon.HOME;
         if (t.contains("kembali")) return Icon.BACK;
+        if (t.contains("map maker") || t.contains("edit")) return Icon.PENCIL;
+        if (t.contains("map")) return Icon.MAP;
         return Icon.NONE;
     }
 
@@ -290,6 +293,9 @@ final class UiKit {
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             CartoonPainter.enableQuality(g);
+            if (!isEnabled()) {
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
+            }
             int w = getWidth();
             int h = getHeight();
             int depth = 6;
@@ -418,6 +424,36 @@ final class UiKit {
                 p.moveTo(cx + r * 0.8, cy - r * 0.75);
                 p.lineTo(cx - r * 0.9, cy);
                 p.lineTo(cx + r * 0.8, cy + r * 0.75);
+                p.closePath();
+                s = p;
+            }
+            case MAP -> {
+                // peta lipat tiga
+                Path2D p = new Path2D.Double();
+                p.moveTo(cx - r, cy - r * 0.7);
+                p.lineTo(cx - r * 0.35, cy - r * 0.95);
+                p.lineTo(cx + r * 0.35, cy - r * 0.7);
+                p.lineTo(cx + r, cy - r * 0.95);
+                p.lineTo(cx + r, cy + r * 0.7);
+                p.lineTo(cx + r * 0.35, cy + r * 0.95);
+                p.lineTo(cx - r * 0.35, cy + r * 0.7);
+                p.lineTo(cx - r, cy + r * 0.95);
+                p.closePath();
+                g.setColor(fill);
+                g.fill(p);
+                g.setColor(INK);
+                g.draw(p);
+                g.draw(new java.awt.geom.Line2D.Double(cx - r * 0.35, cy - r * 0.95, cx - r * 0.35, cy + r * 0.7));
+                g.draw(new java.awt.geom.Line2D.Double(cx + r * 0.35, cy - r * 0.7, cx + r * 0.35, cy + r * 0.95));
+                return;
+            }
+            case PENCIL -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(cx + r * 0.55, cy - r * 1.0);
+                p.lineTo(cx + r * 1.0, cy - r * 0.55);
+                p.lineTo(cx - r * 0.45, cy + r * 0.9);
+                p.lineTo(cx - r * 1.0, cy + r * 1.0);
+                p.lineTo(cx - r * 0.9, cy + r * 0.45);
                 p.closePath();
                 s = p;
             }

@@ -10,7 +10,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 /**
- * Jendela utama dengan tiga layar (CardLayout): menu, how to play, dan game.
+ * Jendela utama dengan beberapa layar (CardLayout): menu, how to play, pilih map, map maker, dan game.
  * Menyambungkan GameSystem (model), SwingRenderer + GamePanel (view), dan KeyboardController.
  * Perpindahan layar mengikuti GameState lewat GameStateListener.
  */
@@ -18,6 +18,8 @@ public final class GameWindow extends JFrame {
     private static final String CARD_MENU = "menu";
     private static final String CARD_HOW_TO_PLAY = "howto";
     private static final String CARD_GAME = "game";
+    private static final String CARD_MAPS = "maps";
+    private static final String CARD_MAP_MAKER = "mapmaker";
 
     private final CardLayout cards = new CardLayout();
     private final JPanel root = new JPanel(cards);
@@ -31,10 +33,45 @@ public final class GameWindow extends JFrame {
         this.game = new GameSystem(() -> new SwingRenderer(panel), false);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
-        MenuPanel menu = new MenuPanel(game::startNewGame, () -> cards.show(root, CARD_HOW_TO_PLAY), this::exit);
+        MenuPanel menu = new MenuPanel(
+                UiKit.button("Single Player", UiKit.Icon.PLAY, () -> game.startNewGame(1)),
+                UiKit.button("Co-op (2 Player)", UiKit.Icon.PLAY, () -> game.startNewGame(2)),
+                UiKit.button("Pilih Map", UiKit.Icon.MAP, () -> cards.show(root, CARD_MAPS)),
+                UiKit.button("How to Play", () -> cards.show(root, CARD_HOW_TO_PLAY)),
+                UiKit.button("Exit", this::exit));
         menu.setMusic(music);
         root.add(menu, CARD_MENU);
         root.add(new HowToPlayPanel(() -> cards.show(root, CARD_MENU)), CARD_HOW_TO_PLAY);
+        menu.setMapName(MapLibrary.displayName(MapLibrary.DEFAULT_MAP));
+        MapMakerPanel[] maker = new MapMakerPanel[1];
+        MapSelectPanel maps = new MapSelectPanel(
+                entry -> {
+                    game.setMapPath(entry.path());
+                    menu.setMapName(entry.name());
+                },
+                () -> game.startNewGame(1),
+                () -> game.startNewGame(2),
+                entry -> {
+                    maker[0].openFrom(entry);
+                    cards.show(root, CARD_MAP_MAKER);
+                },
+                () -> {
+                    maker[0].openNew();
+                    cards.show(root, CARD_MAP_MAKER);
+                },
+                () -> cards.show(root, CARD_MENU));
+        maker[0] = new MapMakerPanel(
+                saved -> {
+                    // map yang baru disimpan langsung jadi map aktif
+                    String path = saved.toString().replace('\\', '/');
+                    maps.setActivePath(path);
+                    game.setMapPath(path);
+                    menu.setMapName(MapLibrary.displayName(path));
+                    cards.show(root, CARD_MAPS);
+                },
+                () -> cards.show(root, CARD_MAPS));
+        root.add(maps, CARD_MAPS);
+        root.add(maker[0], CARD_MAP_MAKER);
         root.add(panel, CARD_GAME);
         add(root);
         pack();
@@ -54,6 +91,11 @@ public final class GameWindow extends JFrame {
                 .put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), "toggleMusic");
         rp.getActionMap().put("toggleMusic", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                // jangan ganggu saat mengetik nama map
+                if (java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()
+                        instanceof javax.swing.text.JTextComponent) {
+                    return;
+                }
                 music.toggleMute();
                 menu.repaint();
             }

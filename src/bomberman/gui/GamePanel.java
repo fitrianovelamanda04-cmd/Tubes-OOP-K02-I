@@ -47,8 +47,9 @@ public final class GamePanel extends JPanel {
     private long lastPaintEnd;
     private double fpsAvg;
     private final java.util.List<Effect> effects = new java.util.ArrayList<>();
-    private Position lastPlayerPos;
-    private long lastDeathMillis = Long.MIN_VALUE / 2;
+    // Posisi terakhir tiap pemain (indeks 0 = P1, 1 = P2), untuk efek mati dan muncul.
+    private final Position[] lastPlayerPos = new Position[2];
+    private final long[] lastDeathMillis = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2};
     private bomberman.model.map.GameMap lastMap;
     private volatile RenderSnapshot snapshot;
     private volatile boolean dimmed;
@@ -117,10 +118,11 @@ public final class GamePanel extends JPanel {
 
     // Mendeteksi player hilang (mati) atau muncul/melompat (respawn) dari urutan snapshot.
     private void trackPlayer(RenderSnapshot snap) {
-        Position now = null;
+        Position[] now = new Position[2];
         for (Sprite s : snap.sprites()) {
-            if (s.symbol() == 'P' || s.symbol() == 'Q') {
-                now = s.position();
+            int idx = playerIndex(s.symbol());
+            if (idx >= 0) {
+                now[idx] = s.position();
             }
         }
         long t = System.currentTimeMillis();
@@ -129,32 +131,66 @@ public final class GamePanel extends JPanel {
                 // game baru: hapus efek lama
                 effects.clear();
                 lastMap = snap.map();
-                lastPlayerPos = null;
-                lastDeathMillis = Long.MIN_VALUE / 2;
+                java.util.Arrays.fill(lastPlayerPos, null);
+                java.util.Arrays.fill(lastDeathMillis, Long.MIN_VALUE / 2);
                 toasts.reset(snap.hud());
                 sfx.reset();
             }
             toasts.observe(snap.hud(), t);
-            if (lastPlayerPos != null && now == null) {
-                effects.add(new Effect(Effect.Kind.DEATH, lastPlayerPos, t));
-                Sfx.play(Sfx.Id.DEATH);
-                lastDeathMillis = t;
-            } else if (lastPlayerPos == null && now != null) {
-                effects.add(new Effect(Effect.Kind.SPAWN, now, t + spawnDelay(t)));
-            } else if (lastPlayerPos != null
-                    && Math.abs(lastPlayerPos.row() - now.row()) + Math.abs(lastPlayerPos.col() - now.col()) > 1) {
-                effects.add(new Effect(Effect.Kind.DEATH, lastPlayerPos, t));
-                Sfx.play(Sfx.Id.DEATH);
-                lastDeathMillis = t;
-                effects.add(new Effect(Effect.Kind.SPAWN, now, t + SPAWN_DELAY_MS));
+            for (int i = 0; i < now.length; i++) {
+                trackOnePlayer(i, now[i], t);
             }
-            lastPlayerPos = now;
         }
     }
 
+    /** 0 untuk P1 ('P'/'Q'), 1 untuk P2 ('2'/'@'), -1 bukan pemain. */
+    static int playerIndex(char symbol) {
+        return switch (symbol) {
+            case 'P', 'Q' -> 0;
+            case '2', '@' -> 1;
+            default -> -1;
+        };
+    }
+
+    /**
+     * Geseran gambar (dalam petak) untuk P1/P2 yang berdiri di petak yang sama, misalnya di titik
+     * spawn, supaya keduanya terlihat berdampingan. Posisi di game tidak berubah.
+     */
+    static double coopNudge(Sprite sp, List<Sprite> all) {
+        int me = playerIndex(sp.symbol());
+        if (me < 0) {
+            return 0;
+        }
+        for (Sprite other : all) {
+            int o = playerIndex(other.symbol());
+            if (o >= 0 && o != me && other.position().equals(sp.position())) {
+                return me == 0 ? -0.2 : 0.2;
+            }
+        }
+        return 0;
+    }
+
+    private void trackOnePlayer(int i, Position now, long t) {
+        Position last = lastPlayerPos[i];
+        if (last != null && now == null) {
+            effects.add(new Effect(Effect.Kind.DEATH, last, t));
+            Sfx.play(Sfx.Id.DEATH);
+            lastDeathMillis[i] = t;
+        } else if (last == null && now != null) {
+            effects.add(new Effect(Effect.Kind.SPAWN, now, t + spawnDelay(i, t)));
+        } else if (last != null
+                && Math.abs(last.row() - now.row()) + Math.abs(last.col() - now.col()) > 1) {
+            effects.add(new Effect(Effect.Kind.DEATH, last, t));
+            Sfx.play(Sfx.Id.DEATH);
+            lastDeathMillis[i] = t;
+            effects.add(new Effect(Effect.Kind.SPAWN, now, t + SPAWN_DELAY_MS));
+        }
+        lastPlayerPos[i] = now;
+    }
+
     // Muncul awal permainan langsung; muncul setelah mati menunggu animasi mati.
-    private long spawnDelay(long t) {
-        return t - lastDeathMillis < 1500 ? SPAWN_DELAY_MS : 0;
+    private long spawnDelay(int i, long t) {
+        return t - lastDeathMillis[i] < 1500 ? SPAWN_DELAY_MS : 0;
     }
 
     private java.util.List<Effect> activeEffects() {
@@ -279,7 +315,8 @@ public final class GamePanel extends JPanel {
                 .sorted(Comparator.comparingInt(Sprite::layer))
                 .forEach(s -> {
                     double[] v = motion.visual(s);
-                    painter.drawSprite(g, s, left + (int) Math.round(v[1] * tile), top + (int) Math.round(v[0] * tile), tile);
+                    double nudge = coopNudge(s, sprites);
+                    painter.drawSprite(g, s, left + (int) Math.round((v[1] + nudge) * tile), top + (int) Math.round(v[0] * tile), tile);
                 });
     }
 

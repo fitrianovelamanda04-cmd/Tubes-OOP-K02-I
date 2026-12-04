@@ -11,6 +11,7 @@ import bomberman.view.Sprite;
  */
 final class SfxDirector {
     private int lives = -1;
+    private int livesP2 = -1;
     private long lastSeq = -1;
     private int bossHp = -1;
     private boolean hadBoss;
@@ -21,6 +22,7 @@ final class SfxDirector {
     /** Dipanggil saat game baru dimulai supaya keadaan awal tidak dianggap peristiwa. */
     void reset() {
         lives = -1;
+        livesP2 = -1;
         lastSeq = -1;
         bossHp = -1;
         hadBoss = false;
@@ -38,8 +40,10 @@ final class SfxDirector {
             lastSeq = hud.statusSeq();
         } else if (hud.statusSeq() > lastSeq) {
             lastSeq = hud.statusSeq();
-            String s = hud.status() == null ? "" : hud.status();
-            if (s.startsWith("Power-Up didapat: ")) {
+            String s = ToastCenter.splitPlayerPrefix(hud.status() == null ? "" : hud.status())[1];
+            if (s.startsWith("Bom ditendang")) {
+                Sfx.play(Sfx.Id.KICK);
+            } else if (s.startsWith("Power-Up didapat: ")) {
                 Sfx.play(s.contains("HEART") ? Sfx.Id.HEART : Sfx.Id.PICKUP);
             } else if (s.startsWith("Bom ") && s.endsWith(" dipasang!")) {
                 Sfx.play(Sfx.Id.PLACE_BOMB);
@@ -48,10 +52,12 @@ final class SfxDirector {
             }
         }
         // nyawa berkurang = kena damage
-        if (lives >= 0 && hud.lives() < lives) {
+        if ((lives >= 0 && hud.lives() < lives)
+                || (livesP2 >= 0 && hud.playerTwoLives() >= 0 && hud.playerTwoLives() < livesP2)) {
             Sfx.play(Sfx.Id.HURT);
         }
         lives = hud.lives();
+        livesP2 = hud.playerTwoLives();
         // ledakan bom muncul
         int explosions = 0;
         for (Sprite sp : snap.sprites()) {

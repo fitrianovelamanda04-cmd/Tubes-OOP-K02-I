@@ -14,7 +14,10 @@ import javax.swing.Timer;
 
 /**
  * Controller GUI: menerjemahkan tombol keyboard menjadi panggilan ke GameSystem.
- * Pemetaan tombol sama dengan versi terminal, ditambah tombol panah.
+ * Pemetaan tombol sama dengan versi terminal.
+ *
+ * Single Player: W/A/S/D atau panah, SPACE/B bom, R detonate, 1/2/3 tipe bom.
+ * Local Multiplayer: P1 W/A/S/D, SPACE/B, R, 1/2/3. P2 panah, ENTER, O, 7/8/9.
  *
  * Gerak tidak bergantung pada key-repeat sistem operasi (yang punya jeda awal ~0,5 detik
  * dan lajunya beda di tiap komputer). Selama tombol arah ditahan, sebuah timer 16 ms terus
@@ -22,7 +25,9 @@ import javax.swing.Timer;
  */
 public final class KeyboardController extends KeyAdapter {
     private final GameSystem game;
-    private final Deque<Direction> held = new ArrayDeque<>();
+    // Tombol arah yang sedang ditahan per pemain (indeks 0 = P1, 1 = P2).
+    @SuppressWarnings("unchecked")
+    private final Deque<Direction>[] held = new Deque[] {new ArrayDeque<Direction>(), new ArrayDeque<Direction>()};
     private final Timer moveTimer;
 
     public KeyboardController(GameSystem game) {
@@ -33,7 +38,8 @@ public final class KeyboardController extends KeyAdapter {
 
     /** Mengosongkan tombol yang sedang ditahan (jendela kehilangan fokus, game dijeda). */
     private void clearHeld() {
-        held.clear();
+        held[0].clear();
+        held[1].clear();
     }
 
     /** Listener fokus: lepas semua tombol saat jendela tidak lagi menerima keyboard. */
@@ -47,14 +53,31 @@ public final class KeyboardController extends KeyAdapter {
     }
 
     private void tickMove() {
-        if (held.isEmpty()) {
+        if (held[0].isEmpty() && held[1].isEmpty()) {
             return;
         }
         if (game.getGameState() != GameState.PLAYING) {
             clearHeld();
             return;
         }
-        game.handlePlayerMove(held.peekLast());
+        for (int i = 0; i < held.length; i++) {
+            if (!held[i].isEmpty()) {
+                game.handlePlayerMove(i, held[i].peekLast());
+            }
+        }
+    }
+
+    private boolean multiplayer() {
+        return game.getPlayerCount() == 2;
+    }
+
+    /** Pemain (0 = P1, 1 = P2) yang memakai tombol arah ini, atau -1 jika bukan tombol arah. */
+    private int movePlayerOf(int key) {
+        return switch (key) {
+            case KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_S, KeyEvent.VK_D -> 0;
+            case KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT -> multiplayer() ? 1 : 0;
+            default -> -1;
+        };
     }
 
     private static Direction directionOf(int key) {
@@ -69,9 +92,10 @@ public final class KeyboardController extends KeyAdapter {
 
     @Override
     public void keyReleased(KeyEvent e) {
+        int who = movePlayerOf(e.getKeyCode());
         Direction d = directionOf(e.getKeyCode());
-        if (d != null) {
-            held.remove(d);
+        if (who >= 0 && d != null) {
+            held[who].remove(d);
         }
     }
 
@@ -89,7 +113,9 @@ public final class KeyboardController extends KeyAdapter {
             }
             return;
         }
-        if ((state == GameState.WIN || state == GameState.LOSE) && key == KeyEvent.VK_ENTER) {
+        // Di mode 2 pemain ENTER adalah tombol bom P2, jadi restart hanya lewat tombol di layar
+        // supaya P2 yang masih menekan ENTER tidak langsung memulai ulang game.
+        if ((state == GameState.WIN || state == GameState.LOSE) && key == KeyEvent.VK_ENTER && !multiplayer()) {
             game.startNewGame();
             return;
         }
@@ -97,25 +123,41 @@ public final class KeyboardController extends KeyAdapter {
             return;
         }
 
+        int who = movePlayerOf(key);
         Direction dir = directionOf(key);
-        if (dir != null) {
+        if (who >= 0 && dir != null) {
+            Deque<Direction> q = held[who];
             // key-repeat OS diabaikan: arah baru masuk antrean sekali, arah terakhir yang ditekan dipakai
-            if (!held.contains(dir)) {
-                held.addLast(dir);
-                game.handlePlayerMove(dir);
-            } else if (!dir.equals(held.peekLast())) {
-                held.remove(dir);
-                held.addLast(dir);
+            if (!q.contains(dir)) {
+                q.addLast(dir);
+                game.handlePlayerMove(who, dir);
+            } else if (!dir.equals(q.peekLast())) {
+                q.remove(dir);
+                q.addLast(dir);
             }
             return;
         }
 
         switch (key) {
-            case KeyEvent.VK_SPACE, KeyEvent.VK_B -> game.handlePlaceBomb();
-            case KeyEvent.VK_R -> game.handleDetonateRemote();
-            case KeyEvent.VK_1 -> game.handleSelectBombType(BombType.NORMAL);
-            case KeyEvent.VK_2 -> game.handleSelectBombType(BombType.PUMPED);
-            case KeyEvent.VK_3 -> game.handleSelectBombType(BombType.REMOTE);
+            case KeyEvent.VK_SPACE, KeyEvent.VK_B -> game.handlePlaceBomb(0);
+            case KeyEvent.VK_R -> game.handleDetonateRemote(0);
+            case KeyEvent.VK_1 -> game.handleSelectBombType(0, BombType.NORMAL);
+            case KeyEvent.VK_2 -> game.handleSelectBombType(0, BombType.PUMPED);
+            case KeyEvent.VK_3 -> game.handleSelectBombType(0, BombType.REMOTE);
+            default -> handlePlayerTwoKey(key);
+        }
+    }
+
+    private void handlePlayerTwoKey(int key) {
+        if (!multiplayer()) {
+            return;
+        }
+        switch (key) {
+            case KeyEvent.VK_ENTER -> game.handlePlaceBomb(1);
+            case KeyEvent.VK_O -> game.handleDetonateRemote(1);
+            case KeyEvent.VK_7, KeyEvent.VK_NUMPAD7 -> game.handleSelectBombType(1, BombType.NORMAL);
+            case KeyEvent.VK_8, KeyEvent.VK_NUMPAD8 -> game.handleSelectBombType(1, BombType.PUMPED);
+            case KeyEvent.VK_9, KeyEvent.VK_NUMPAD9 -> game.handleSelectBombType(1, BombType.REMOTE);
             default -> { }
         }
     }

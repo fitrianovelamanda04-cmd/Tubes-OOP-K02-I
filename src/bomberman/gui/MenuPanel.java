@@ -16,7 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 
 /**
- * Menu utama (F09.1): Start Game, How to Play, Exit. Latarnya adegan animasi (MenuScene):
+ * Menu utama (F09.1): Single Player, Co-op (2 Player), Pilih Map, How to Play, Exit. Latarnya adegan animasi (MenuScene):
  * Deeper dikejar makhluk, melempar bom, lalu Hades muncul. Animasi hanya berjalan saat menu terlihat.
  */
 final class MenuPanel extends JPanel {
@@ -28,17 +28,15 @@ final class MenuPanel extends JPanel {
     /** Untuk pengujian: bila diisi, adegan dibekukan pada detik ini. */
     double fixedTime = -1;
     private MusicPlayer music;
+    private String mapName;
     private final java.awt.Rectangle speaker = new java.awt.Rectangle();
 
-    MenuPanel(Runnable onStart, Runnable onHowToPlay, Runnable onExit) {
+    /** Tombol menu ditata dari atas ke bawah sesuai urutan argumen. */
+    MenuPanel(JButton... menuButtons) {
         setBackground(UiKit.BG);
         setLayout(null);
         setPreferredSize(new Dimension(672, 568));
-        buttons = new JButton[] {
-            UiKit.button("Start Game", onStart),
-            UiKit.button("How to Play", onHowToPlay),
-            UiKit.button("Exit", onExit),
-        };
+        buttons = menuButtons.clone();
         for (JButton b : buttons) {
             add(b);
         }
@@ -70,6 +68,12 @@ final class MenuPanel extends JPanel {
 
     void setMusic(MusicPlayer music) {
         this.music = music;
+    }
+
+    /** Nama map aktif, ditampilkan kecil di bawah tombol. */
+    void setMapName(String name) {
+        this.mapName = name;
+        repaint();
     }
 
     /** Ikon speaker kecil di pojok kanan atas: klik atau tekan M untuk mute. */
@@ -120,7 +124,8 @@ final class MenuPanel extends JPanel {
         int top = titleBottom(w, h) + 6;
         int gap = Math.max(7, h / 70);
         int bw = (int) Math.min(w * 0.52, 350);
-        int bh = (int) Math.min(bw * 0.17, (h * 0.84 - top - gap * 3) / 3.0);
+        int n = Math.max(1, buttons.length);
+        int bh = (int) Math.min(bw * 0.17, (h * 0.84 - top - gap * n) / (double) n);
         int y = top;
         for (JButton b : buttons) {
             b.setBounds((w - bw) / 2, y, bw, bh);
@@ -146,7 +151,7 @@ final class MenuPanel extends JPanel {
             drawSpeaker(g, w);
             g.setFont(Fonts.display(15));
             g.setColor(new Color(0xCDB4B9));
-            String sub = "IF2010 K02-I";
+            String sub = mapName == null ? "IF2010 K02-I" : "Map: " + mapName + "   |   IF2010 K02-I";
             g.drawString(sub, (w - g.getFontMetrics().stringWidth(sub)) / 2, h - 12);
         } finally {
             g.dispose();
