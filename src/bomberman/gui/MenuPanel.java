@@ -29,7 +29,6 @@ final class MenuPanel extends JPanel {
     /** Untuk pengujian: bila diisi, adegan dibekukan pada detik ini. */
     double fixedTime = -1;
     private MusicPlayer music;
-    private String mapName;
     private final java.awt.Rectangle speaker = new java.awt.Rectangle();
 
     /** Tombol menu ditata dari atas ke bawah sesuai urutan argumen. */
@@ -69,12 +68,6 @@ final class MenuPanel extends JPanel {
 
     void setMusic(MusicPlayer music) {
         this.music = music;
-    }
-
-    /** Nama map aktif, ditampilkan kecil di bawah tombol. */
-    void setMapName(String name) {
-        this.mapName = name;
-        repaint();
     }
 
     /** Ikon speaker kecil di pojok kanan atas: klik atau tekan M untuk mute. */
@@ -150,10 +143,6 @@ final class MenuPanel extends JPanel {
             scene.paint(g, w, h, t);
             drawTitle(g, w, h, t);
             drawSpeaker(g, w);
-            g.setFont(Fonts.display(15));
-            g.setColor(new Color(0xCDB4B9));
-            String sub = mapName == null ? "IF2010 K02-I" : "Map: " + mapName + "   |   IF2010 K02-I";
-            g.drawString(sub, (w - g.getFontMetrics().stringWidth(sub)) / 2, h - 12);
         } finally {
             g.dispose();
         }

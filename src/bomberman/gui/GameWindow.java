@@ -42,12 +42,10 @@ public final class GameWindow extends JFrame {
         menu.setMusic(music);
         root.add(menu, CARD_MENU);
         root.add(new HowToPlayPanel(() -> cards.show(root, CARD_MENU)), CARD_HOW_TO_PLAY);
-        menu.setMapName(MapLibrary.displayName(MapLibrary.DEFAULT_MAP));
         MapMakerPanel[] maker = new MapMakerPanel[1];
         MapSelectPanel maps = new MapSelectPanel(
                 entry -> {
                     game.setMapPath(entry.path());
-                    menu.setMapName(entry.name());
                 },
                 () -> game.startNewGame(1),
                 () -> game.startNewGame(2),
@@ -66,7 +64,6 @@ public final class GameWindow extends JFrame {
                     String path = saved.toString().replace('\\', '/');
                     maps.setActivePath(path);
                     game.setMapPath(path);
-                    menu.setMapName(MapLibrary.displayName(path));
                     cards.show(root, CARD_MAPS);
                 },
                 () -> cards.show(root, CARD_MAPS));
