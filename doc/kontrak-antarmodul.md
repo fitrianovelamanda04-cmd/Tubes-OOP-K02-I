@@ -41,7 +41,6 @@ Usulan: GameWorld mengatur interaksi, sedangkan masing-masing objek mengubah sta
 | `bomberman.model.BombType` | Tersedia: `NORMAL`, `PUMPED`, `REMOTE`; masih berkomentar placeholder, tetapi sudah dipakai Block. Pemilik konsep B; perubahan harus mempertimbangkan D. |
 | `bomberman.model.PowerUpType` | Tersedia: `BOMB_UP`, `FIRE_UP`, `SPEED_UP`, `REMOTE_DETONATOR`, `HEART`; dipakai DestructibleBlock. |
 | `bomberman.model.map` dan `.environment` | Tersedia. Pertahankan package dan API publik yang sudah digunakan. |
-| `bomberman.model.player` | Usulan lokasi Player dan Direction. Direction: UP, DOWN, LEFT, RIGHT. Belum ada implementasinya saat dokumen disusun. |
 | Entity, Updatable, Damageable, GameWorld | Baru tercantum pada diagram; belum ada dalam kode. A/B/C perlu menyepakati pemilik, package, dan signature sebelum dibuat bersama. |
 
 Usulan satuan: posisi dalam tile; `deltaTime` dan durasi dalam detik; speed dalam tile/detik. Delta harus finite dan tidak negatif. Nilai kecepatan awal belum disepakati. Jangan mengasumsikan getter `getRow()` atau `getCol()` pada Position.
