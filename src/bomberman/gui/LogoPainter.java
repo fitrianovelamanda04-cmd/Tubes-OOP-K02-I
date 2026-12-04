@@ -32,7 +32,8 @@ final class LogoPainter {
 
     private static final Color INK = new Color(0x1B1215);
     private static final double DESIGN_W = 760;
-    private static final double DESIGN_H = 250;
+    // cukup tinggi untuk tetesan lava gaya 2 (sampai y ~267) supaya tidak terpotong di tepi bawah cache
+    private static final double DESIGN_H = 274;
 
     private final Map<String, BufferedImage> cache = new HashMap<>();
     // posisi percikan sumbu pada ruang desain (diisi saat membuat cache)

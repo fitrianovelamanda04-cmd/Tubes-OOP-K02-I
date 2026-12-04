@@ -16,7 +16,8 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 
 /**
- * Menu utama (F09.1): Single Player, Co-op (2 Player), Pilih Map, How to Play, Exit. Latarnya adegan animasi (MenuScene):
+ * Menu utama (F09.1): Single Player, Co-op (2 Player), Pilih Map, How to Play, Exit. Latarnya adegan animasi (MenuScene),
+ * yang berulang: P1 dan P2 jatuh dari langit, melambai, lalu dikejar monster; kemudian
  * Deeper dikejar makhluk, melempar bom, lalu Hades muncul. Animasi hanya berjalan saat menu terlihat.
  */
 final class MenuPanel extends JPanel {

@@ -143,7 +143,9 @@ final class CharacterPainter {
             arm(g, 50, 52, armAngle(a, fx, fy, swing, false), false, a);
         } else {
             arm(g, 27, 52, armAngle(a, fx, fy, swing, true), true, a);
-            arm(g, 73, 52, -armAngle(a, fx, fy, swing, false), false, a);
+            if (a.wave() < 0) {
+                arm(g, 73, 52, -armAngle(a, fx, fy, swing, false), false, a);
+            } // lengan yang melambai digambar setelah kepala supaya tidak tertutup
         }
 
         // ----- kepala -----
@@ -196,6 +198,13 @@ final class CharacterPainter {
             g.fill(new Ellipse2D.Double(lampX - 5, lampY - 5, 10, 10));
             g.setColor(INK);
             g.draw(new Ellipse2D.Double(lampX - 5, lampY - 5, 10, 10));
+        }
+
+        // ----- melambai: lengan kanan terangkat ke samping atas dan bergoyang -----
+        if (a.wave() >= 0 && !side) {
+            double raise = Math.min(1, a.wave() / 0.18);
+            double wiggle = Math.sin(a.wave() * 2 * Math.PI * 2.4) * 0.42 * raise;
+            arm(g, 72, 50, -2.05 * raise + wiggle, false, a);
         }
         g.dispose();
     }

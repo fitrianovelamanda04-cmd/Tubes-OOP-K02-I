@@ -15,12 +15,28 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 
 /**
- * Adegan animasi di latar menu utama (siklus 19,5 detik), memakai painter karakter yang sama dengan game:
- * Deeper dikejar dua makhluk anomali, memasang bom penjebak, makhluk terlempar oleh ledakan, lalu Deeper
- * bersorak, sampai Hades muncul menghentak tanah dan balik mengejar Deeper. Latar digambar sekali ke cache.
+ * Adegan animasi di latar menu utama, memakai painter karakter yang sama dengan game. Satu siklus:
+ * (1) P1 dan P2 jatuh dari langit, mendarat, melambai ke layar, lalu dikejar golem kristal dan kalajengking
+ * hijau racun keluar layar; (2) Deeper dikejar dua makhluk anomali, memasang bom penjebak, makhluk terlempar
+ * oleh ledakan, lalu Deeper bersorak, sampai Hades muncul menghentak tanah dan balik mengejar Deeper.
+ * Di kedua sambungan layar kosong (semua tokoh sudah keluar), jadi pengulangan tidak melompat.
+ * Latar digambar sekali ke cache.
  */
 final class MenuScene {
+    /** Lama bagian Deeper-bom-Hades. */
     static final double LOOP_SECONDS = 19.5;
+    /** Lama bagian P1/P2 jatuh-melambai-dikejar, diputar sebelum bagian Deeper di setiap siklus. */
+    static final double INTRO_SECONDS = 5.5;
+    static final double CYCLE_SECONDS = INTRO_SECONDS + LOOP_SECONDS;
+
+    // pembuka
+    private static final double I_FALL = 0.85;      // lama jatuh
+    private static final double I_P2_DELAY = 0.14;  // P2 mendarat sedikit setelah P1
+    private static final double I_WAVE = 1.2;       // mulai melambai
+    private static final double I_MONSTER_IN = 2.45;
+    private static final double I_TURN = 2.95;      // berhenti melambai, menoleh ke monster
+    private static final double I_ALERT = 3.05;
+    private static final double I_RUN = 3.4;
 
     private static final double T_STOP = 4.5;
     private static final double T_PLACE = 4.9;
@@ -116,7 +132,9 @@ final class MenuScene {
     // ===== Gambar adegan =====
 
     void paint(Graphics2D g, int w, int h, double time) {
-        double T = time % LOOP_SECONDS;
+        double c = time % CYCLE_SECONDS;
+        boolean intro = c < INTRO_SECONDS;
+        double T = intro ? c : c - INTRO_SECONDS;
         int s = Math.max(64, Math.min(110, (int) (h * 0.15)));
         int ground = (int) (h * 0.84);
         ensureBackground(w, h, ground, s);
@@ -125,16 +143,163 @@ final class MenuScene {
 
         Graphics2D sg = (Graphics2D) g.create();
         try {
-            // goyangan layar saat ledakan
-            double shakeT = T - T_BOOM;
-            if (shakeT >= 0 && shakeT < 0.4) {
-                double k = 1 - shakeT / 0.4;
+            // goyangan layar saat ledakan, atau saat kedua pemain mendarat
+            double shakeT = intro ? T - I_FALL : T - T_BOOM;
+            double shakeLen = intro ? 0.3 : 0.4;
+            if (shakeT >= 0 && shakeT < shakeLen) {
+                double k = 1 - shakeT / shakeLen;
                 sg.translate(Math.sin(T * 90) * 5 * k, Math.cos(T * 70) * 4 * k);
             }
-            scene(sg, w, ground, s, T);
+            if (intro) {
+                intro(sg, w, ground, s, T);
+            } else {
+                scene(sg, w, ground, s, T);
+            }
         } finally {
             sg.dispose();
         }
+    }
+
+    // ===== Adegan pembuka: P1 dan P2 jatuh dari langit, lalu dikejar monster =====
+
+    private void intro(Graphics2D g, int w, int ground, int s, double T) {
+        double feet = ground;
+        // mendarat di sisi kanan, di samping kolom tombol menu, supaya jatuhnya terlihat
+        double runStartX2 = w - 1.2 * s;
+        double runStartX1 = runStartX2 - 1.05 * s;
+        double runEnd = w + 1.4 * s;
+        double runP = (T - I_RUN) / (INTRO_SECONDS - I_RUN);
+        double eased = runP * runP * 0.35 + runP * 0.65; // sedikit mempercepat
+
+        // monster: golem lebih lambat, kalajengking lebih cepat dan menyusul
+        if (T >= I_MONSTER_IN) {
+            double tm = T - I_MONSTER_IN;
+            double golemX;
+            double scorpX;
+            if (T < I_RUN) {
+                golemX = lerp(-1.3 * s, w * 0.12, tm / (I_RUN - I_MONSTER_IN));
+                scorpX = lerp(-3.2 * s, w * 0.12 + 1.6 * s, tm / (I_RUN - I_MONSTER_IN));
+            } else {
+                golemX = lerp(w * 0.12, runEnd - 0.6 * s, runP);
+                scorpX = lerp(w * 0.12 + 1.6 * s, runEnd + 0.6 * s, eased);
+            }
+            shadow(g, golemX, feet, s, 0.6, true);
+            enemy(g, golemX, feet, s, T, 0.2);
+            shadow(g, scorpX, feet, s, 0.95, true);
+            characters.chaseEnemy(g, (int) scorpX, (int) (feet - 0.915 * s), s);
+        }
+
+        introPlayer(g, w, feet, s, T, 0, runStartX1, runEnd, runP);
+        introPlayer(g, w, feet, s, T, I_P2_DELAY, runStartX2, runEnd + 0.9 * s, runP);
+    }
+
+    /** Satu pemain di adegan pembuka; delay > 0 berarti P2 (warna biru). */
+    private void introPlayer(Graphics2D g, int w, double feet, int s, double T, double delay,
+                             double x0, double x1, double runP) {
+        boolean second = delay > 0;
+        double land = I_FALL + delay;
+        double startY = -1.6 * s - delay * 2 * s;
+        double y;
+        double px = x0;
+        int fx = 0;
+        int fy = 1;
+        boolean walking = false;
+        double phase = 0;
+        double stretch = 0;
+        double jump = 0;
+        double wave = -1;
+        if (T < land) {
+            // jatuh dipercepat gravitasi, badan memanjang
+            double p = T / land;
+            y = lerp(startY, feet, p * p);
+            stretch = 0.6 * p;
+            if (!GfxQuality.low) {
+                speedLines(g, px, y, s, p);
+            }
+        } else {
+            y = feet;
+            double since = T - land;
+            if (since < 0.26) {
+                stretch = -0.95 * (1 - since / 0.26); // gepeng saat mendarat
+            }
+            if (since < 0.55 && !GfxQuality.low) {
+                dust(g, px, feet, s, since / 0.55);
+            }
+            if (T >= I_RUN) {
+                px = lerp(x0, x1, runP);
+                fx = 1;
+                fy = 0;
+                walking = true;
+                phase = (T - I_RUN) * 15.0;
+                if (T - I_RUN < 0.14) {
+                    stretch += 0.8 * (1 - (T - I_RUN) / 0.14);
+                }
+            } else if (T >= I_TURN) {
+                // menoleh ke arah monster yang datang dari kiri
+                fx = -1;
+                fy = 0;
+                if (T >= I_ALERT && T < I_ALERT + 0.3) {
+                    jump = Math.sin(Math.PI * (T - I_ALERT) / 0.3) * 0.3 * s; // kaget
+                }
+            } else if (T >= I_WAVE + delay) {
+                // menghadap layar dan melambai, sedikit memantul
+                wave = T - I_WAVE - delay;
+                jump = Math.abs(Math.sin(wave * Math.PI * 1.6)) * 0.06 * s;
+            }
+        }
+        if (y >= feet - 1) {
+            shadow(g, px, feet, s, 0.64, true);
+        } else {
+            // bayangan membesar saat pemain mendekati tanah
+            double k = Math.max(0, 1 - (feet - y) / (3 * s));
+            g.setColor(new Color(0, 0, 0, (int) (90 * k)));
+            g.fill(new Ellipse2D.Double(px + s * (0.5 - 0.32 * k), feet - s * 0.05, s * 0.64 * k, s * 0.14 * k));
+        }
+        Graphics2D pg = (Graphics2D) g.create();
+        pg.translate(0, -jump);
+        characters.player(pg, (int) px, (int) (y - 0.93 * s), s, new PlayerAnim(fx, fy, walking, phase, stretch, -1, wave), second);
+        pg.dispose();
+        // tanda seru saat melihat monster
+        if (T >= I_ALERT && T < I_RUN + 0.25) {
+            alert(g, px + 0.5 * s, y - 0.93 * s - jump - 0.12 * s, s, (T - I_ALERT) / 0.15);
+        }
+    }
+
+    private void speedLines(Graphics2D g, double px, double y, int s, double p) {
+        g.setStroke(new BasicStroke(Math.max(2f, s / 26f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < 4; i++) {
+            double lx = px + s * (0.22 + i * 0.19);
+            double len = s * (0.9 + 0.3 * (i % 2)) * (0.4 + p);
+            double top = y - 0.95 * s - len - s * 0.05 * (i % 3);
+            g.setColor(new Color(255, 230, 190, (int) (120 * (0.4 + 0.6 * p))));
+            g.draw(new java.awt.geom.Line2D.Double(lx, top, lx, top + len));
+        }
+    }
+
+    private void dust(Graphics2D g, double px, double feet, int s, double p) {
+        for (int i = 0; i < 6; i++) {
+            double dir = i < 3 ? -1 : 1;
+            double k = (i % 3) + 1;
+            double cx = px + 0.5 * s + dir * s * (0.25 + 0.35 * k * p);
+            double cy = feet - s * (0.06 + 0.12 * p * (k / 3.0));
+            double r = s * (0.08 + 0.05 * k) * (0.6 + 0.6 * p);
+            g.setColor(new Color(150, 128, 132, (int) (160 * (1 - p))));
+            g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
+        }
+    }
+
+    private void alert(Graphics2D g, double cx, double bottom, int s, double pop) {
+        double k = Math.min(1, pop);
+        double h = s * 0.42 * (0.6 + 0.4 * k);
+        double wBub = s * 0.26;
+        RoundRectangle2D bubble = new RoundRectangle2D.Double(cx - wBub / 2, bottom - h, wBub, h, wBub * 0.6, wBub * 0.6);
+        g.setColor(new Color(0xFFD60A));
+        g.fill(bubble);
+        g.setColor(new Color(0x1B1215));
+        g.setStroke(new BasicStroke(Math.max(2f, s / 30f)));
+        g.draw(bubble);
+        g.fill(new RoundRectangle2D.Double(cx - wBub * 0.12, bottom - h * 0.85, wBub * 0.24, h * 0.48, 4, 4));
+        g.fill(new Ellipse2D.Double(cx - wBub * 0.13, bottom - h * 0.27, wBub * 0.26, wBub * 0.26));
     }
 
     private void drawLavaAndEmbers(Graphics2D g, int w, int h, int ground, int s, double time) {
